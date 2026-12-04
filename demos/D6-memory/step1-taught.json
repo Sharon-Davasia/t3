@@ -1,0 +1,7 @@
+{
+  "label": "Taught via chat; memory_add wrote a provenance entry",
+  "mode": "Real local file (no external service)",
+  "path": "C:\\Users\\paras\\.zcode\\workspace\\default\\OpenCrewBot\\data\\workspaces\\2026e51b\\MEMORY.md",
+  "content": "# Memory Demo's memory\n\n## MeetUniversity demos prefer reports with tables\n- remembered: MeetUniversity demos prefer reports with tables\n- when: 2026-11-28T13:12:23.248Z\n- why: the agent saved it while working\n- source: agent-2026e51b\n",
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}

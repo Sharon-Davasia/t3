@@ -1,0 +1,33 @@
+{
+  "Scout": {
+    "status": "done",
+    "model": "google/gemini-3-flash-preview",
+    "usage": {
+      "input": 3120,
+      "output": 10,
+      "costUsd": null
+    },
+    "mentions_mock": false,
+    "text": "I am running on the Scout research model family."
+  },
+  "Chief of Staff": {
+    "status": "done",
+    "model": "google/gemini-3-flash-preview",
+    "usage": {
+      "input": 2730,
+      "output": 8,
+      "costUsd": null
+    },
+    "mentions_mock": true,
+    "text": "I am running on the mock model."
+  },
+  "Chief of Staff final": {
+    "model": "google/gemini-3-flash-preview",
+    "usage": {
+      "input": 2737,
+      "output": 64
+    },
+    "text": "Gemini",
+    "note": "fresh thread; earlier mock-flavoured reply traced to mock-era thread/memory context, gone after clear + memory cleanup"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "label": "[LIVE] real api.github.com reads (repository + issues), 2026-11-28",
+  "repo": {
+    "full_name": "Studio1-OSS/OpenCrewBot",
+    "description": "An open-source alternative to Grok Bot, on open models: your own team of AI bots in one chat app, powered by Nebius Token Factory and Mastra.",
+    "language": "TypeScript",
+    "stargazers_count": 20,
+    "open_issues_count": 1,
+    "default_branch": "main"
+  },
+  "license": "MIT",
+  "recentIssues": [
+    {
+      "n": 1,
+      "title": "Add OpenLore-backed Team Memory and scoped agent connections",
+      "author": "shivaylamba"
+    }
+  ]
+}

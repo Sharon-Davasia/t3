@@ -1,0 +1,126 @@
+{
+  "read_before": {
+    "action": "read",
+    "snapshot": {
+      "pageId": "426ad7a0eca380b3a64ccb15ed10b462",
+      "title": "(untitled)",
+      "url": "https://app.notion.com/p/426ad7a0eca380b3a64ccb15ed10b462",
+      "blocks": 0,
+      "text": ""
+    }
+  },
+  "approve_decision": {
+    "approval": {
+      "id": "a295d471",
+      "botName": "Operations",
+      "tool": "notion_append_block",
+      "preview": "notion_append_block \u2014 text: OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28).\"}",
+      "level": "ask_first",
+      "status": "approved",
+      "requestedAt": "2026-11-28T17:20:39.548Z",
+      "decidedAt": "2026-11-28T17:20:47.733Z",
+      "decidedBy": "the person"
+    }
+  },
+  "append_approved": {
+    "action": "append",
+    "blocked": false,
+    "blockId": "426ad7a0-eca3-81c7-8c3e-e9416c9fc929"
+  },
+  "after_approve": {
+    "action": "read",
+    "snapshot": {
+      "pageId": "426ad7a0eca380b3a64ccb15ed10b462",
+      "title": "(untitled)",
+      "url": "https://app.notion.com/p/426ad7a0eca380b3a64ccb15ed10b462",
+      "blocks": 1,
+      "text": "OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28)."
+    }
+  },
+  "reject_decision": {
+    "approval": {
+      "id": "761d9b73",
+      "botName": "Operations",
+      "tool": "notion_append_block",
+      "preview": "notion_append_block \u2014 text: THIS MUST NEVER APPEAR \u2014 rejected run.",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"THIS MUST NEVER APPEAR \u2014 rejected run.\"}",
+      "level": "ask_first",
+      "status": "rejected",
+      "requestedAt": "2026-11-28T17:20:49.939Z",
+      "decidedAt": "2026-11-28T17:20:55.154Z",
+      "decidedBy": "the person",
+      "reason": "Do not write this to the page."
+    }
+  },
+  "append_rejected": {
+    "action": "append",
+    "blocked": true,
+    "reason": "rejected by the person: Do not write this to the page.",
+    "approvalId": "761d9b73"
+  },
+  "after_reject": {
+    "action": "read",
+    "snapshot": {
+      "pageId": "426ad7a0eca380b3a64ccb15ed10b462",
+      "title": "(untitled)",
+      "url": "https://app.notion.com/p/426ad7a0eca380b3a64ccb15ed10b462",
+      "blocks": 1,
+      "text": "OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28)."
+    }
+  },
+  "reject_unchanged": true,
+  "reject_text_absent": true,
+  "audit_notion": [
+    {
+      "at": "2026-11-28T17:20:55.166Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block \u2014 text: THIS MUST NEVER APPEAR \u2014 rejected run.",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"THIS MUST NEVER APPEAR \u2014 rejected run.\"}",
+      "decision": "rejected",
+      "decidedBy": "the person",
+      "result": "the action did NOT run"
+    },
+    {
+      "at": "2026-11-28T17:20:49.954Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block \u2014 text: THIS MUST NEVER APPEAR \u2014 rejected run.",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"THIS MUST NEVER APPEAR \u2014 rejected run.\"}",
+      "decision": "asked",
+      "decidedBy": "gate",
+      "result": "waiting for the person"
+    },
+    {
+      "at": "2026-11-28T17:20:47.743Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block \u2014 text: OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28).\"}",
+      "decision": "approved",
+      "decidedBy": "the person",
+      "result": "the action may run"
+    },
+    {
+      "at": "2026-11-28T17:20:39.556Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block \u2014 text: OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28).\"}",
+      "decision": "asked",
+      "decidedBy": "gate",
+      "result": "waiting for the person"
+    },
+    {
+      "at": "2026-11-28T17:18:14.094Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block \u2014 text: OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (",
+      "argsPreview": "{\"pageId\":\"426ad7a0eca380b3a64ccb15ed10b462\",\"text\":\"OpenCrewBot 2.0 market-intelligence summary \u2014 appended via the permission gate (approved run, 2026-11-28).\"}",
+      "decision": "asked",
+      "decidedBy": "gate",
+      "result": "waiting for the person"
+    }
+  ]
+}

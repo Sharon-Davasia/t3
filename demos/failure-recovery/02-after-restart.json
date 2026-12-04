@@ -1,0 +1,171 @@
+{
+  "run": {
+    "id": "dedaf433",
+    "title": "Research the study abroad consulting market and write a positioning note",
+    "instruction": "Research the study abroad consulting market and write a positioning note",
+    "status": "done",
+    "plan": {
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Research and gather evidence",
+          "capability": "research",
+          "agent": "Scout",
+          "depends_on": [],
+          "needs_approval": false,
+          "input": "Research what this instruction needs and report findings with sources: \"Research the study abroad consulting market and write a positioning note\". Search for \"the study abroad consulting market and write a positioning note\". Cite the URLs you used; mark anything you couldn't verify."
+        },
+        {
+          "id": "t2",
+          "title": "Draft the deliverable sections",
+          "capability": "writing",
+          "agent": "Quill",
+          "depends_on": [
+            "t1"
+          ],
+          "needs_approval": false,
+          "input": "Draft the work this instruction asks for: \"Research the study abroad consulting market and write a positioning note\"."
+        },
+        {
+          "id": "t3",
+          "title": "Consolidate into one deliverable",
+          "capability": "consolidation",
+          "agent": "Chief of Staff",
+          "depends_on": [
+            "t1",
+            "t2"
+          ],
+          "needs_approval": false,
+          "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research the study abroad consulting market and write a positioning note\"."
+        }
+      ],
+      "source": "heuristic"
+    },
+    "createdAt": "2026-11-28T12:53:48.129Z",
+    "completedAt": "2026-11-28T12:57:20.233Z"
+  },
+  "tasks": [
+    {
+      "id": "95c50bcf",
+      "runId": "dedaf433",
+      "title": "Research and gather evidence",
+      "capability": "research",
+      "agentId": "c8875fe9",
+      "dependsOn": [],
+      "status": "succeeded",
+      "input": "Research what this instruction needs and report findings with sources: \"Research the study abroad consulting market and write a positioning note\". Search for \"the study abroad consulting market and write a positioning note\". Cite the URLs you used; mark anything you couldn't verify.",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T12:53:48.136Z",
+      "updatedAt": "2026-11-28T12:54:04.766Z",
+      "history": [
+        {
+          "at": "2026-11-28T12:53:48.136Z",
+          "type": "created",
+          "detail": "research"
+        },
+        {
+          "at": "2026-11-28T12:53:48.185Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T12:54:04.765Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T12:53:48.185Z",
+      "output": "Done. The tool returned: {\"provider\":\"wikipedia\",\"results\":[{\"title\":\"International student\",\"url\":\"https://en.wikipedia.org/wiki/International_student\",\"snippet\":\"and energetic. Resear\n\n*(Mock model. The tool really ran.)*",
+      "completedAt": "2026-11-28T12:54:04.765Z"
+    },
+    {
+      "id": "1cf63b3b",
+      "runId": "dedaf433",
+      "title": "Draft the deliverable sections",
+      "capability": "writing",
+      "agentId": "7b8a51a0",
+      "dependsOn": [
+        "95c50bcf"
+      ],
+      "status": "succeeded",
+      "input": "Draft the work this instruction asks for: \"Research the study abroad consulting market and write a positioning note\".",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T12:53:48.136Z",
+      "updatedAt": "2026-11-28T12:57:18.224Z",
+      "history": [
+        {
+          "at": "2026-11-28T12:53:48.136Z",
+          "type": "created",
+          "detail": "writing"
+        },
+        {
+          "at": "2026-11-28T12:54:04.776Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T12:57:16.157Z",
+          "type": "note",
+          "detail": "recovered after restart"
+        },
+        {
+          "at": "2026-11-28T12:57:16.316Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T12:57:18.222Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T12:57:16.316Z",
+      "error": "Interrupted by a server restart; re-queued.",
+      "output": "Hi, I'm **Quill**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"*(Mock model. The tool really ran.)*\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T12:57:18.222Z"
+    },
+    {
+      "id": "056b54b2",
+      "runId": "dedaf433",
+      "title": "Consolidate into one deliverable",
+      "capability": "consolidation",
+      "agentId": "ccj4kuox",
+      "dependsOn": [
+        "95c50bcf",
+        "1cf63b3b"
+      ],
+      "status": "succeeded",
+      "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research the study abroad consulting market and write a positioning note\".",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T12:53:48.136Z",
+      "updatedAt": "2026-11-28T12:57:20.218Z",
+      "history": [
+        {
+          "at": "2026-11-28T12:53:48.136Z",
+          "type": "created",
+          "detail": "consolidation"
+        },
+        {
+          "at": "2026-11-28T12:57:18.235Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T12:57:20.217Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T12:57:18.235Z",
+      "output": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail \u2014 synthesise.\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T12:57:20.217Z"
+    }
+  ],
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}

@@ -1,0 +1,41 @@
+{
+  "label": "Real calculations over the synthetic CSV (the compute is real; the data is sample data)",
+  "mode": "[MOCK data, LIVE computation]",
+  "file": "demo-sales.csv",
+  "rows": 9,
+  "columns": [
+    "month",
+    "product",
+    "units",
+    "revenue"
+  ],
+  "numericColumns": [
+    "units",
+    "revenue"
+  ],
+  "overall": {
+    "sum(revenue)": 228440,
+    "count": 9,
+    "sum(units)": 1126,
+    "mean(units)": 125.11,
+    "mean(revenue)": 25382.22
+  },
+  "grouped": [
+    {
+      "key": "Study Abroad",
+      "value": 105000
+    },
+    {
+      "key": "School Partnerships",
+      "value": 75800
+    },
+    {
+      "key": "Aspirations",
+      "value": 47640
+    }
+  ],
+  "chartPath": "C:\\Users\\paras\\.zcode\\workspace\\default\\OpenCrewBot\\data\\charts\\demo-sales-sum-by-product.svg",
+  "chartUrl": "/api/charts/demo-sales-sum-by-product.svg",
+  "notes": [],
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}

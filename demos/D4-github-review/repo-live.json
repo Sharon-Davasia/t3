@@ -1,0 +1,38 @@
+{
+  "label": "[LIVE] real GitHub API responses for the public repository",
+  "repo": {
+    "full_name": "Studio1-OSS/OpenCrewBot",
+    "description": "An open-source alternative to Grok Bot, on open models: your own team of AI bots in one chat app, powered by Nebius Token Factory and Mastra.",
+    "language": "TypeScript",
+    "stars": 20,
+    "open_issues": 1,
+    "default_branch": "main",
+    "license": "MIT"
+  },
+  "recentCommits": [
+    {
+      "sha": "4784e3ab",
+      "message": "Add MIT license",
+      "author": "Arindam200",
+      "date": "2026-10-13T21:37:06Z"
+    },
+    {
+      "sha": "d9a861e8",
+      "message": "Refine API security comments for clarity on access restrictions",
+      "author": "Arindam200",
+      "date": "2026-10-13T21:21:56Z"
+    },
+    {
+      "sha": "0f1a5d08",
+      "message": "Lock the API to this machine",
+      "author": "Arindam200",
+      "date": "2026-10-13T21:08:18Z"
+    },
+    {
+      "sha": "f6cf9e42",
+      "message": "OpenCrewBot: a chat app for your own team of AI bots, on open models",
+      "author": "Arindam200",
+      "date": "2026-10-13T21:00:15Z"
+    }
+  ]
+}

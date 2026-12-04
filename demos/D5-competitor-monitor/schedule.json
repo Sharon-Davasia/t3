@@ -1,0 +1,222 @@
+{
+  "label": "Recurring workflow (weekly Monday 09:00) fired manually twice; runs recorded in history",
+  "mode": "MODE: LIVE — real LLM calls (tokens recorded in usage). WEB: REAL — web_search (DuckDuckGo/Wikipedia), web_fetch, GitHub API, Notion and MCP are real; storage, task engine, permission gate, memory and scheduler are real local components.",
+  "schedule": {
+    "id": "63d5dc31",
+    "name": "Competitor monitoring",
+    "instruction": "Research BYJUS Unacademy Khan Academy news update; write a short delta report with source links.",
+    "recurrence": {
+      "kind": "weekly",
+      "weekday": 1,
+      "atTime": "09:00"
+    },
+    "enabled": false,
+    "nextRunAt": "2026-11-30T03:30:00.000Z",
+    "createdAt": "2026-11-28T06:06:30.196Z",
+    "lastRunAt": "2026-11-28T17:42:35.588Z",
+    "lastStatus": "ok"
+  },
+  "history": [
+    {
+      "id": "5db92929",
+      "status": "done",
+      "startedAt": "2026-11-28T17:58:33.227Z",
+      "completedAt": "2026-11-28T18:00:19.906Z",
+      "deliverable": "# Final Consolidated Report: EdTech Sector Update (BYJU'S, Unacademy, Khan Academy)\n\n## Executive Summary\nThe EdTech sector is undergoing a structural reset in 2025–2026, pivoting rapidly away from high-burn, valuation-driven expansion toward operational discipline, fiscal sustainability, and AI-fir"
+    },
+    {
+      "id": "3811429e",
+      "status": "done",
+      "startedAt": "2026-11-28T17:56:48.349Z",
+      "completedAt": "2026-11-28T17:58:15.236Z",
+      "deliverable": "# Final Consolidated Report: EdTech Sector Update (BYJU'S, Unacademy, Khan Academy)\n\n## Executive Summary\nThe Indian and global EdTech sectors are undergoing a structural correction in 2025–2026, shifting away from venture-fueled hyper-growth toward operational efficiency, hybrid offline-online mode"
+    },
+    {
+      "id": "5896e62c",
+      "status": "failed",
+      "startedAt": "2026-11-28T17:42:54.722Z",
+      "completedAt": "2026-11-28T17:50:38.034Z"
+    },
+    {
+      "id": "5cfa4c0c",
+      "status": "failed",
+      "startedAt": "2026-11-28T17:37:34.441Z",
+      "completedAt": "2026-11-28T17:50:38.088Z"
+    },
+    {
+      "id": "743aed3a",
+      "status": "done",
+      "startedAt": "2026-11-28T13:11:59.581Z",
+      "completedAt": "2026-11-28T13:12:12.612Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "c400e644",
+      "status": "done",
+      "startedAt": "2026-11-28T13:11:41.196Z",
+      "completedAt": "2026-11-28T13:11:58.104Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "5450f33d",
+      "status": "done",
+      "startedAt": "2026-11-28T08:10:35.392Z",
+      "completedAt": "2026-11-28T08:10:42.413Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "c4957d94",
+      "status": "done",
+      "startedAt": "2026-11-28T08:10:26.372Z",
+      "completedAt": "2026-11-28T08:10:33.695Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "a08c1659",
+      "status": "done",
+      "startedAt": "2026-11-28T08:09:03.618Z",
+      "completedAt": "2026-11-28T08:09:12.930Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "87aee1ef",
+      "status": "done",
+      "startedAt": "2026-11-28T08:08:50.837Z",
+      "completedAt": "2026-11-28T08:09:02.036Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "b341e91e",
+      "status": "done",
+      "startedAt": "2026-11-28T08:06:19.387Z",
+      "completedAt": "2026-11-28T08:06:25.827Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "b5fc25fe",
+      "status": "done",
+      "startedAt": "2026-11-28T08:06:10.349Z",
+      "completedAt": "2026-11-28T08:06:17.552Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "28c4972c",
+      "status": "done",
+      "startedAt": "2026-11-28T08:05:31.269Z",
+      "completedAt": "2026-11-28T08:05:34.923Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "80952f0b",
+      "status": "done",
+      "startedAt": "2026-11-28T08:05:25.840Z",
+      "completedAt": "2026-11-28T08:05:29.980Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "06879cf7",
+      "status": "done",
+      "startedAt": "2026-11-28T08:04:31.602Z",
+      "completedAt": "2026-11-28T08:04:35.670Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "bb475f31",
+      "status": "done",
+      "startedAt": "2026-11-28T08:04:26.181Z",
+      "completedAt": "2026-11-28T08:04:30.273Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "fcbe4b39",
+      "status": "done",
+      "startedAt": "2026-11-28T08:03:09.172Z",
+      "completedAt": "2026-11-28T08:03:15.236Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "367c230a",
+      "status": "done",
+      "startedAt": "2026-11-28T08:03:00.628Z",
+      "completedAt": "2026-11-28T08:03:07.760Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "ef05d30f",
+      "status": "done",
+      "startedAt": "2026-11-28T08:01:25.031Z",
+      "completedAt": "2026-11-28T08:01:31.738Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "6347b57c",
+      "status": "done",
+      "startedAt": "2026-11-28T08:01:16.796Z",
+      "completedAt": "2026-11-28T08:01:23.715Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "8835305e",
+      "status": "done",
+      "startedAt": "2026-11-28T07:59:57.426Z",
+      "completedAt": "2026-11-28T08:00:01.638Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "f3a1e163",
+      "status": "done",
+      "startedAt": "2026-11-28T07:59:51.963Z",
+      "completedAt": "2026-11-28T07:59:56.654Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "8696fdb1",
+      "status": "done",
+      "startedAt": "2026-11-28T07:52:38.504Z",
+      "completedAt": "2026-11-28T07:52:42.665Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "d699a8bc",
+      "status": "done",
+      "startedAt": "2026-11-28T07:52:32.906Z",
+      "completedAt": "2026-11-28T07:52:37.703Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "ec5cfb92",
+      "status": "done",
+      "startedAt": "2026-11-28T06:17:01.746Z",
+      "completedAt": "2026-11-28T06:17:04.382Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    },
+    {
+      "id": "c88e57ee",
+      "status": "done",
+      "startedAt": "2026-11-28T06:16:58.207Z",
+      "completedAt": "2026-11-28T06:17:00.466Z",
+      "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail — synthesise.\"\n\nTry `remember that I like short answers`, `search"
+    }
+  ],
+  "latestRunTasks": [
+    {
+      "title": "Research EdTech News",
+      "capability": "research",
+      "status": "succeeded",
+      "output": "## Executive Summary\n\nThe global EdTech sector is undergoing a major structural reset, shifting away from high-burn, valuation-driven expansion toward strict operational discipline, insolvency restructuring, and AI-first integration. Indian giants like **BYJU'S** are navigating formal insolvency proceedings [Wikipedia: Education in India], **Unacademy** has pivoted heavily toward cost-rationalization and profitability, and global nonprofit **Khan Academy** is scaling AI tutoring via Khanmigo [Wikipedia: Khan Academy].\n\n---\n\n## Market Research: EdTech News & Key Developments (2025–2026)\n\n### 1. BYJU'S (Think and Learn Pvt. Ltd.)\n* **Key Developments:** Facing severe liquidity crunches, governance challenges, and disputes with creditors (such as the BCCI), the National Company Law Tribunal (NCLT) appointed an Insolvency Resolution Professional to oversee day-to-day operations [Wikipedia: Byju's]. Courts and tribunals have managed various stays and legal challenges surrounding asset recovery and restructuring [Livemint via Wikipedia: Byju Raveendran].\n* **Source Links:** \n  * [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's)\n  * [Wikipedia: Education in India](https://en.wikipedia.org/wiki/Education_in_India)\n\n### 2. Unacademy\n* **Key Developments:** Amid the broader correction in the Indian test-prep market, Unacademy has focused heavily on reducing burn rates, restructuring workforce operations, and cutting unnecessary marketing expenses to target sustainable financial health.\n* **Source Links:** \n  * [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy)\n\n### 3. Khan Academy\n* **Key Developments:** Continuing its leadership in accessible digital education, Khan Academy has deepened its integration of AI tutoring through **Khanmigo** (powered by OpenAI's GPT-4 architecture) [Wikipedia: Khan Academy, Wikipedia: GPT-4], serving as a model for AI-driven, personalized learning support for students and teachers.\n* **Source Links:** \n  * [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy)\n  * [Wikipedia: GPT-4](https://en.wikipedia.org/wiki/GPT-4)\n\n---\n\n## Summary Table: Sector Status\n\n| Company | Core Focus / Segment | Current Status (2025–2026) | Primary Source |\n| :--- | :--- | :--- | :--- |\n| **BYJU'S** | K-12, Test Prep, Global EdTech | Insolvency proceedings, NCLT oversight, restructuring | [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's) |\n| **Unacademy** | Competitive Exam Prep, Test Prep | Cost rationalization, operational efficiency, profitability focus | [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy) |\n| **Khan Academy** | Free K-12 & Test Prep (Nonprofit) | AI integration via Khanmigo (GPT-4 tutoring assistant) | [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy) |\n\n---\n\n## What This Means\n* **End of Cheap Capital:** The era of aggressive cash-burning customer acquisition in Indian EdTech has closed, replaced by rigorous financial audits and legal insolvency resolutions.\n* **The AI Imperative:** Sustainable EdTech models are pivoting toward integrated AI tools (like Khanmigo) to drive student engagement and personalized outcomes without bloated offline infrastructure."
+    },
+    {
+      "title": "Draft Delta Report",
+      "capability": "writing",
+      "status": "succeeded",
+      "output": "# Executive Summary\n\nThe EdTech sector is experiencing a structural reset in 2025–2026, pivoting from rapid growth to fiscal discipline and AI integration. Indian market leaders are undergoing significant operational restructuring, while global platforms accelerate personalized AI tutoring.\n\n---\n\n## Key Updates & Delta Report\n\n### 1. BYJU'S (Think and Learn Pvt. Ltd.)\n* **Status:** The company faces severe liquidity issues, governance disputes, and creditor litigation (including the BCCI). The National Company Law Tribunal (NCLT) has appointed an Insolvency Resolution Professional to manage daily operations.\n* **Source Links:** \n  * [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's)\n  * [Wikipedia: Education in India](https://en.wikipedia.org/wiki/Education_in_India)\n\n### 2. Unacademy\n* **Status:** In response to the broader cooling of the Indian test-prep market, Unacademy continues to focus on cost-rationalization, workforce right-sizing, and slashing marketing overhead to achieve sustainable profitability.\n* **Source Links:** \n  * [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy)\n\n### 3. Khan Academy\n* **Status:** Khan Academy is expanding AI-driven personalized tutoring via **Khanmigo** (built on OpenAI's GPT-4 architecture), providing direct, scalable assistance for both students and educators.\n* **Source Links:** \n  * [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy)\n  * [Wikipedia: GPT-4](https://en.wikipedia.org/wiki/GPT-4)\n\n---\n\n## Sector Status Summary\n\n| Company | Core Segment | Current Status (2025–2026) | Primary Source |\n| :--- | :--- | :--- | :--- |\n| **BYJU'S** | K-12 & Test Prep | Insolvency proceedings, NCLT oversight, restructuring | [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's) |\n| **Unacademy** | Test Prep & Exam Coaching | Cost-rationalization, burn reduction, focus on margins | [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy) |\n| **Khan Academy**| Global Non-Profit Learning | Scaling AI tutoring integration via Khanmigo | [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy) |"
+    },
+    {
+      "title": "Consolidate Report",
+      "capability": "consolidation",
+      "status": "succeeded",
+      "output": "# Final Consolidated Report: EdTech Sector Update (BYJU'S, Unacademy, Khan Academy)\n\n## Executive Summary\nThe EdTech sector is undergoing a structural reset in 2025–2026, pivoting rapidly away from high-burn, valuation-driven expansion toward operational discipline, fiscal sustainability, and AI-first integration. Indian market leaders are navigating severe insolvency and cost-rationalization challenges, while global platforms scale personalized AI tutoring tools.\n\n---\n\n## Substance: Key Market Developments\n\n### 1. BYJU'S (Think and Learn Pvt. Ltd.)\n* **Core Segment:** K-12, Test Prep, Global EdTech\n* **Current Status:** Facing severe liquidity shortages, governance challenges, and ongoing creditor disputes (such as with the BCCI), the company is under National Company Law Tribunal (NCLT) oversight with an appointed Insolvency Resolution Professional managing daily operations.\n\n### 2. Unacademy\n* **Core Segment:** Test Prep & Exam Coaching\n* **Current Status:** Amid a broader cooling of the Indian test-prep market, Unacademy is prioritizing cost-rationalization, workforce right-sizing, and significant reductions in marketing overhead to achieve sustainable margins.\n\n### 3. Khan Academy\n* **Core Segment:** Global Non-Profit Learning\n* **Current Status:** Continuing its expansion in digital education, the platform is actively scaling AI-driven personalized tutoring via **Khanmigo** (powered by OpenAI's GPT-4 architecture) to assist students and educators alike.\n\n### Summary Table: Sector Status\n\n| Company | Core Segment | Current Status (2025–2026) | Primary Source |\n| :--- | :--- | :--- | :--- |\n| **BYJU'S** | K-12 & Test Prep | Insolvency proceedings, NCLT oversight, restructuring | [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's) |\n| **Unacademy** | Test Prep & Exam Coaching | Cost-rationalization, burn reduction, focus on margins | [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy) |\n| **Khan Academy**| Global Non-Profit Learning | Scaling AI tutoring integration via Khanmigo | [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy) |\n\n---\n\n## Sources\n* [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's)\n* [Wikipedia: Education in India](https://en.wikipedia.org/wiki/Education_in_India)\n* [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy)\n* [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy)\n* [Wikipedia: GPT-4](https://en.wikipedia.org/wiki/GPT-4)"
+    }
+  ],
+  "latestDeliverable": "# Final Consolidated Report: EdTech Sector Update (BYJU'S, Unacademy, Khan Academy)\n\n## Executive Summary\nThe EdTech sector is undergoing a structural reset in 2025–2026, pivoting rapidly away from high-burn, valuation-driven expansion toward operational discipline, fiscal sustainability, and AI-first integration. Indian market leaders are navigating severe insolvency and cost-rationalization challenges, while global platforms scale personalized AI tutoring tools.\n\n---\n\n## Substance: Key Market Developments\n\n### 1. BYJU'S (Think and Learn Pvt. Ltd.)\n* **Core Segment:** K-12, Test Prep, Global EdTech\n* **Current Status:** Facing severe liquidity shortages, governance challenges, and ongoing creditor disputes (such as with the BCCI), the company is under National Company Law Tribunal (NCLT) oversight with an appointed Insolvency Resolution Professional managing daily operations.\n\n### 2. Unacademy\n* **Core Segment:** Test Prep & Exam Coaching\n* **Current Status:** Amid a broader cooling of the Indian test-prep market, Unacademy is prioritizing cost-rationalization, workforce right-sizing, and significant reductions in marketing overhead to achieve sustainable margins.\n\n### 3. Khan Academy\n* **Core Segment:** Global Non-Profit Learning\n* **Current Status:** Continuing its expansion in digital education, the platform is actively scaling AI-driven personalized tutoring via **Khanmigo** (powered by OpenAI's GPT-4 architecture) to assist students and educators alike.\n\n### Summary Table: Sector Status\n\n| Company | Core Segment | Current Status (2025–2026) | Primary Source |\n| :--- | :--- | :--- | :--- |\n| **BYJU'S** | K-12 & Test Prep | Insolvency proceedings, NCLT oversight, restructuring | [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's) |\n| **Unacademy** | Test Prep & Exam Coaching | Cost-rationalization, burn reduction, focus on margins | [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy) |\n| **Khan Academy**| Global Non-Profit Learning | Scaling AI tutoring integration via Khanmigo | [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy) |\n\n---\n\n## Sources\n* [Wikipedia: Byju's](https://en.wikipedia.org/wiki/Byju's)\n* [Wikipedia: Education in India](https://en.wikipedia.org/wiki/Education_in_India)\n* [Wikipedia: Unacademy](https://en.wikipedia.org/wiki/Unacademy)\n* [Wikipedia: Khan Academy](https://en.wikipedia.org/wiki/Khan_Academy)\n* [Wikipedia: GPT-4](https://en.wikipedia.org/wiki/GPT-4)"
+}

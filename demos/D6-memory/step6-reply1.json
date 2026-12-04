@@ -1,0 +1,9 @@
+{
+  "status": "done",
+  "usage": {
+    "input": 2415,
+    "output": 17,
+    "costUsd": null
+  },
+  "text": "When writing reports, I should always lead with an executive summary and include structured tables."
+}

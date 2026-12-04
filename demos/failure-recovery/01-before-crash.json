@@ -1,0 +1,161 @@
+{
+  "run": {
+    "id": "a588b9e3",
+    "title": "Research the MBA admissions consulting market in India and write a short positio",
+    "instruction": "Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity",
+    "status": "done",
+    "plan": {
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Research and gather evidence",
+          "capability": "research",
+          "agent": "Scout",
+          "depends_on": [],
+          "needs_approval": false,
+          "input": "Research what this instruction needs and report findings with sources: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\". Search for \"the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\". Cite the URLs you used; mark anything you couldn't verify."
+        },
+        {
+          "id": "t2",
+          "title": "Draft the deliverable sections",
+          "capability": "writing",
+          "agent": "Quill",
+          "depends_on": [
+            "t1"
+          ],
+          "needs_approval": false,
+          "input": "Draft the work this instruction asks for: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\"."
+        },
+        {
+          "id": "t3",
+          "title": "Consolidate into one deliverable",
+          "capability": "consolidation",
+          "agent": "Chief of Staff",
+          "depends_on": [
+            "t1",
+            "t2"
+          ],
+          "needs_approval": false,
+          "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\"."
+        }
+      ],
+      "source": "heuristic"
+    },
+    "createdAt": "2026-11-28T08:11:55.368Z",
+    "completedAt": "2026-11-28T08:12:02.394Z",
+    "deliverable": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail \u2014 synthesise.\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run."
+  },
+  "tasks": [
+    {
+      "id": "09dc74b3",
+      "runId": "a588b9e3",
+      "title": "Research and gather evidence",
+      "capability": "research",
+      "agentId": "c8875fe9",
+      "dependsOn": [],
+      "status": "succeeded",
+      "input": "Research what this instruction needs and report findings with sources: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\". Search for \"the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\". Cite the URLs you used; mark anything you couldn't verify.",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T08:11:55.381Z",
+      "updatedAt": "2026-11-28T08:11:59.033Z",
+      "history": [
+        {
+          "at": "2026-11-28T08:11:55.381Z",
+          "type": "created",
+          "detail": "research"
+        },
+        {
+          "at": "2026-11-28T08:11:55.445Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T08:11:59.032Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T08:11:55.445Z",
+      "output": "Done. The tool returned: {\"provider\":\"wikipedia\",\"results\":[{\"title\":\"Master of Business Administration\",\"url\":\"https://en.wikipedia.org/wiki/Master_of_Business_Administration\",\"snippet\n\n*(Mock model. The tool really ran.)*",
+      "completedAt": "2026-11-28T08:11:59.032Z"
+    },
+    {
+      "id": "4a6955be",
+      "runId": "a588b9e3",
+      "title": "Draft the deliverable sections",
+      "capability": "writing",
+      "agentId": "7b8a51a0",
+      "dependsOn": [
+        "09dc74b3"
+      ],
+      "status": "succeeded",
+      "input": "Draft the work this instruction asks for: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\".",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T08:11:55.381Z",
+      "updatedAt": "2026-11-28T08:12:00.422Z",
+      "history": [
+        {
+          "at": "2026-11-28T08:11:55.381Z",
+          "type": "created",
+          "detail": "writing"
+        },
+        {
+          "at": "2026-11-28T08:11:59.042Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T08:12:00.420Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T08:11:59.042Z",
+      "output": "Hi, I'm **Quill**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"*(Mock model. The tool really ran.)*\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T08:12:00.420Z"
+    },
+    {
+      "id": "7d8bba45",
+      "runId": "a588b9e3",
+      "title": "Consolidate into one deliverable",
+      "capability": "consolidation",
+      "agentId": "ccj4kuox",
+      "dependsOn": [
+        "09dc74b3",
+        "4a6955be"
+      ],
+      "status": "succeeded",
+      "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research the MBA admissions consulting market in India and write a short positioning note for MeetUniversity\".",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T08:11:55.381Z",
+      "updatedAt": "2026-11-28T08:12:02.382Z",
+      "history": [
+        {
+          "at": "2026-11-28T08:11:55.381Z",
+          "type": "created",
+          "detail": "consolidation"
+        },
+        {
+          "at": "2026-11-28T08:12:00.436Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T08:12:02.381Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T08:12:00.436Z",
+      "output": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail \u2014 synthesise.\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T08:12:02.381Z"
+    }
+  ],
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}

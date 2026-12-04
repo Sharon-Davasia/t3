@@ -1,0 +1,39 @@
+{
+  "file": "demo-sales.csv",
+  "rows": 9,
+  "columns": [
+    "month",
+    "product",
+    "units",
+    "revenue"
+  ],
+  "numericColumns": [
+    "units",
+    "revenue"
+  ],
+  "overall": {
+    "sum(units)": 1126,
+    "count": 9,
+    "mean(units)": 125.11,
+    "sum(revenue)": 228440,
+    "mean(revenue)": 25382.22
+  },
+  "grouped": [
+    {
+      "key": "2026-02",
+      "value": 437
+    },
+    {
+      "key": "2026-01",
+      "value": 422
+    },
+    {
+      "key": "2026-03",
+      "value": 267
+    }
+  ],
+  "chartPath": "C:\\Users\\paras\\.zcode\\workspace\\default\\OpenCrewBot\\data\\charts\\demo-sales-sum-by-month.svg",
+  "chartUrl": "/api/charts/demo-sales-sum-by-month.svg",
+  "notes": [],
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}

@@ -1,0 +1,174 @@
+{
+  "run": {
+    "id": "765dfa1f",
+    "title": "Research our competitor pricing and post the summary to the announcements channe",
+    "instruction": "Research our competitor pricing and post the summary to the announcements channel",
+    "status": "done",
+    "plan": {
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Research and gather evidence",
+          "capability": "research",
+          "agent": "Scout",
+          "depends_on": [],
+          "needs_approval": false,
+          "input": "Research what this instruction needs and report findings with sources: \"Research our competitor pricing and post the summary to the announcements channel\". Search for \"our competitor pricing and post the summary to the announcements channel\". Cite the URLs you used; mark anything you couldn't verify."
+        },
+        {
+          "id": "t2",
+          "title": "Draft and publish the announcement",
+          "capability": "writing",
+          "agent": "Quill",
+          "depends_on": [
+            "t1"
+          ],
+          "needs_approval": true,
+          "input": "Draft the announcement for \"Research our competitor pricing and post the summary to the announcements channel\", then POST/SEND it exactly as asked. Publishing happens outside this machine, so this step waits for approval."
+        },
+        {
+          "id": "t3",
+          "title": "Consolidate into one deliverable",
+          "capability": "consolidation",
+          "agent": "Chief of Staff",
+          "depends_on": [
+            "t1",
+            "t2"
+          ],
+          "needs_approval": false,
+          "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research our competitor pricing and post the summary to the announcements channel\"."
+        }
+      ],
+      "source": "heuristic"
+    },
+    "createdAt": "2026-11-28T13:03:29.224Z",
+    "completedAt": "2026-11-28T13:07:39.199Z"
+  },
+  "tasks": [
+    {
+      "id": "528ed621",
+      "runId": "765dfa1f",
+      "title": "Research and gather evidence",
+      "capability": "research",
+      "agentId": "c8875fe9",
+      "dependsOn": [],
+      "status": "succeeded",
+      "input": "Research what this instruction needs and report findings with sources: \"Research our competitor pricing and post the summary to the announcements channel\". Search for \"our competitor pricing and post the summary to the announcements channel\". Cite the URLs you used; mark anything you couldn't verify.",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T13:03:29.234Z",
+      "updatedAt": "2026-11-28T13:03:45.346Z",
+      "history": [
+        {
+          "at": "2026-11-28T13:03:29.234Z",
+          "type": "created",
+          "detail": "research"
+        },
+        {
+          "at": "2026-11-28T13:03:29.303Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T13:03:45.344Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T13:03:29.303Z",
+      "output": "Done. The tool returned: {\"provider\":\"wikipedia\",\"results\":[{\"title\":\"Retail marketing\",\"url\":\"https://en.wikipedia.org/wiki/Retail_marketing\",\"snippet\":\"ability to pay. Value-based pri\n\n*(Mock model. The tool really ran.)*",
+      "completedAt": "2026-11-28T13:03:45.344Z"
+    },
+    {
+      "id": "1c9e8b7f",
+      "runId": "765dfa1f",
+      "title": "Draft and publish the announcement",
+      "capability": "writing",
+      "agentId": "7b8a51a0",
+      "dependsOn": [
+        "528ed621"
+      ],
+      "status": "succeeded",
+      "input": "Draft the announcement for \"Research our competitor pricing and post the summary to the announcements channel\", then POST/SEND it exactly as asked. Publishing happens outside this machine, so this step waits for approval.",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": true,
+      "createdAt": "2026-11-28T13:03:29.234Z",
+      "updatedAt": "2026-11-28T13:07:37.184Z",
+      "history": [
+        {
+          "at": "2026-11-28T13:03:29.234Z",
+          "type": "created",
+          "detail": "writing"
+        },
+        {
+          "at": "2026-11-28T13:03:45.356Z",
+          "type": "approval_requested"
+        },
+        {
+          "at": "2026-11-28T13:07:35.350Z",
+          "type": "approved",
+          "detail": "approved by the person"
+        },
+        {
+          "at": "2026-11-28T13:07:35.399Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T13:07:37.183Z",
+          "type": "succeeded"
+        }
+      ],
+      "approval": {
+        "granted": true,
+        "decidedBy": "the person",
+        "at": "2026-11-28T13:07:35.350Z"
+      },
+      "startedAt": "2026-11-28T13:07:35.399Z",
+      "output": "Hi, I'm **Quill**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"*(Mock model. The tool really ran.)*\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T13:07:37.183Z"
+    },
+    {
+      "id": "4da4b6b7",
+      "runId": "765dfa1f",
+      "title": "Consolidate into one deliverable",
+      "capability": "consolidation",
+      "agentId": "ccj4kuox",
+      "dependsOn": [
+        "528ed621",
+        "1c9e8b7f"
+      ],
+      "status": "succeeded",
+      "input": "Merge every task output below into ONE deliverable that answers the original instruction, with a short executive summary and source references: \"Research our competitor pricing and post the summary to the announcements channel\".",
+      "retries": 0,
+      "maxRetries": 2,
+      "timeoutMs": 300000,
+      "needsApproval": false,
+      "createdAt": "2026-11-28T13:03:29.234Z",
+      "updatedAt": "2026-11-28T13:07:39.180Z",
+      "history": [
+        {
+          "at": "2026-11-28T13:03:29.234Z",
+          "type": "created",
+          "detail": "consolidation"
+        },
+        {
+          "at": "2026-11-28T13:07:37.194Z",
+          "type": "started",
+          "detail": "attempt 1"
+        },
+        {
+          "at": "2026-11-28T13:07:39.178Z",
+          "type": "succeeded"
+        }
+      ],
+      "startedAt": "2026-11-28T13:07:37.194Z",
+      "output": "Hi, I'm **Chief of Staff**, running on the *mock model* because no `NEBIUS_API_KEY` is set yet.\n\nYou said: \"Merge the inputs into ONE deliverable: an executive summary first, then the substance, then sources. Don't repeat every detail \u2014 synthesise.\"\n\nTry `remember that I like short answers`, `search for Nebius Token Factory`, or `ask me something` to see tools run.",
+      "completedAt": "2026-11-28T13:07:39.178Z"
+    }
+  ],
+  "header": "MODE: MOCK-MODEL (scripted mock model; no LLM key configured)\nWEB: REAL (web_search via DuckDuckGo/Wikipedia APIs, web_fetch real HTTP, GitHub via api.github.com; storage, task engine, gate, memory, scheduler are real local components)"
+}
