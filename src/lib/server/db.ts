@@ -8,6 +8,7 @@ import type {
   Bot,
   ChatMessage,
   ConversationId,
+  InferenceDiagnostic,
   IntegrationVerificationState,
   PendingApproval,
   Room,
@@ -20,7 +21,7 @@ import type {
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
 
 /** Bump when tables/columns are added, so a hot-reloaded server migrates safely. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 async function safeAlter(db: Client, sql: string): Promise<void> {
   try {
@@ -146,11 +147,12 @@ async function open(): Promise<Client> {
     ],
     "write",
   );
-  // Migrate pre-v7 usage_events tables cleanly without dropping rows.
+  // Migrate pre-v8 usage_events tables cleanly without dropping rows.
   await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN latency_ms INTEGER");
   await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN fallback_used INTEGER NOT NULL DEFAULT 0");
   await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN fallback_from TEXT");
   await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN error TEXT");
+  await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN diagnostics_json TEXT");
   return db;
 }
 
@@ -717,14 +719,16 @@ export interface UsageEvent {
   fallbackUsed?: boolean;
   fallbackFrom?: string;
   error?: string;
+  /** Sanitized inference budget/rate-limit diagnostic snapshots (no keys or raw prompts). */
+  diagnostics?: InferenceDiagnostic[];
   createdAt: string;
 }
 
 export async function saveUsageEvent(event: UsageEvent): Promise<void> {
   await (await db()).execute({
     sql: `INSERT INTO usage_events
-          (id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, diagnostics_json, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       event.id,
       event.conversationId ?? null,
@@ -740,6 +744,7 @@ export async function saveUsageEvent(event: UsageEvent): Promise<void> {
       event.fallbackUsed ? 1 : 0,
       event.fallbackFrom ?? null,
       event.error ?? null,
+      event.diagnostics?.length ? JSON.stringify(event.diagnostics.slice(-8)) : null,
       event.createdAt,
     ],
   });
@@ -844,7 +849,7 @@ export async function usageSummary(since?: string): Promise<UsageSummary> {
     args,
   });
   const recentRows = await client.execute({
-    sql: `SELECT id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, created_at
+    sql: `SELECT id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, diagnostics_json, created_at
           FROM usage_events ${where} ORDER BY created_at DESC LIMIT 50`,
     args,
   });
@@ -882,6 +887,15 @@ export async function usageSummary(since?: string): Promise<UsageSummary> {
       fallbackUsed: Boolean(r.fallback_used),
       fallbackFrom: r.fallback_from ? String(r.fallback_from) : undefined,
       error: r.error ? String(r.error) : undefined,
+      diagnostics: r.diagnostics_json
+        ? (() => {
+            try {
+              return JSON.parse(String(r.diagnostics_json)) as InferenceDiagnostic[];
+            } catch {
+              return undefined;
+            }
+          })()
+        : undefined,
       createdAt: String(r.created_at),
     })),
   };

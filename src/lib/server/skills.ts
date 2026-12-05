@@ -141,35 +141,53 @@ export function listSkills(): Skill[] {
   });
 }
 
-/** Pick the skills a task needs: agent-owned skills plus highest keyword-overlap skills. */
-export function selectSkills(taskText: string, agentSkills: string[] = [], max = 3): Skill[] {
+/** Pick the skills a task needs: explicitly requested/agent-owned skills plus
+ * highest keyword-overlap skills (deduplicated and bounded to avoid prompt bloat). */
+export function selectSkills(taskText: string, agentSkills: string[] = [], max = 2): Skill[] {
   const all = listSkills();
   const byName = new Map(all.map((s) => [s.name, s]));
+  const seen = new Set<string>();
   const picked: Skill[] = [];
-  for (const name of agentSkills) {
+  for (const raw of agentSkills) {
+    const name = raw.trim();
     const skill = byName.get(name);
-    if (skill && !picked.includes(skill)) picked.push(skill);
+    if (skill && !seen.has(skill.name)) {
+      seen.add(skill.name);
+      picked.push(skill);
+      if (picked.length >= max) return picked;
+    }
   }
   const text = taskText.toLowerCase();
   const words = new Set(text.match(/[a-z]+/g) ?? []);
   const scored = all
-    .filter((s) => !picked.includes(s))
+    .filter((s) => !seen.has(s.name))
     .map((s) => ({
       skill: s,
       hits: s.keywords.filter((k) => words.has(k) || text.includes(k)).length,
     }))
     .filter((x) => x.hits > 0)
     .sort((a, b) => b.hits - a.hits);
-  for (const { skill } of scored.slice(0, Math.max(0, max - picked.length))) picked.push(skill);
+  for (const { skill } of scored.slice(0, Math.max(0, max - picked.length))) {
+    seen.add(skill.name);
+    picked.push(skill);
+  }
   return picked;
 }
 
-/** Format selected skills for injection into an execution prompt, including actual tool availability & validation rules. */
-export function skillsForPrompt(skills: Skill[]): string {
+/** Format selected skills for injection into an execution prompt, including actual
+ * tool availability & validation rules. Deduplicates by skill name. */
+export function skillsForPrompt(skills: Skill[], options?: { maxCharsPerSkill?: number }): string {
   if (!skills.length) return "";
-  return skills
-    .map((s) =>
-      [
+  const seen = new Set<string>();
+  const unique = skills.filter((s) => {
+    if (seen.has(s.name)) return false;
+    seen.add(s.name);
+    return true;
+  });
+  const cap = options?.maxCharsPerSkill;
+  return unique
+    .map((s) => {
+      const full = [
         `### Skill: ${s.name}`,
         s.description,
         s.requiredTools.length ? `Backing tools: ${s.requiredTools.join(", ")} (available: ${s.availableTools.join(", ") || "keyless fallback"})` : "",
@@ -180,8 +198,12 @@ export function skillsForPrompt(skills: Skill[]): string {
         s.body,
       ]
         .filter(Boolean)
-        .join("\n"),
-    )
+        .join("\n");
+      if (cap && full.length > cap) {
+        return `${full.slice(0, cap).trimEnd()}\n… [compacted]`;
+      }
+      return full;
+    })
     .join("\n\n");
 }
 

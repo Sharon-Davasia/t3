@@ -4,9 +4,15 @@
 // Also provides task-based routing, error classification (rate-limit/auth/
 // context-length), run-level budget checks (estimates only where pricing is
 // known), and lightweight live provider preflight checks without leaking keys.
-import type { MastraModelConfig } from "@mastra/core/llm";
-import type { Bot, BotModelConfig, ProviderStatus, RunBudget } from "@/lib/shared/types";
+import { ModelRouterLanguageModel, type MastraModelConfig } from "@mastra/core/llm";
+import type { Bot, BotModelConfig, InferenceDiagnostic, ProviderStatus, RunBudget } from "@/lib/shared/types";
 import { runUsageTotals } from "./db";
+import {
+  effectiveLimitsForModel,
+  parseTpmLimitMessage,
+  wrapLanguageModelWithBudget,
+  type ProviderRateLimiter,
+} from "./inference-budget";
 
 /** A model reference: `<provider>/<model>`, e.g. "google/gemini-2.5-flash". */
 export type ModelRef = string;
@@ -97,6 +103,75 @@ export function modelChain(config: BotModelConfig | undefined, defaultRef: strin
   return chain;
 }
 
+export interface GuardedChainOptions {
+  caller: InferenceDiagnostic["caller"];
+  runId?: string;
+  taskId?: string;
+  conversationId?: string;
+  botId?: string;
+  signal?: AbortSignal;
+  limiter?: ProviderRateLimiter;
+  maxRateLimitRetries?: number;
+  maxWaitMs?: number;
+  onDiagnostic?: (diag: InferenceDiagnostic) => void;
+}
+
+/** Resolve the outer Agent maxOutputTokens hint across the chain; each wrapped
+ * model in `guardedModelChain()` then enforces its own exact per-model cap. */
+export function defaultMaxOutputTokens(config: BotModelConfig | undefined, defaultRef: string): number {
+  const chain = modelChain(config, defaultRef);
+  let maxOut = effectiveLimitsForModel(config?.primary?.trim() || defaultRef).maxOutputTokens;
+  for (const entry of chain) {
+    if (entry.ref) {
+      maxOut = Math.max(maxOut, effectiveLimitsForModel(entry.ref).maxOutputTokens);
+    }
+  }
+  return maxOut;
+}
+
+/** Build an ordered fallback chain wrapped at the LanguageModelV2 transport
+ * layer with per-provider/per-model budgeting, evidence-preserving compaction,
+ * shared rate limiting, and sanitized diagnostics. Sets Mastra `maxRetries: 0`
+ * because the wrapper owns smart, cancellation-aware retry/compaction and
+ * never blindly retries identical oversized requests. */
+export function guardedModelChain(
+  config: BotModelConfig | undefined,
+  defaultRef: string,
+  options: GuardedChainOptions,
+): ChainEntry[] {
+  const raw = modelChain(config, defaultRef);
+  const primaryRef = raw[0]?.ref ?? config?.primary?.trim() ?? defaultRef;
+  return raw.map((entry, idx) => {
+    const selectedRef = entry.ref ?? (typeof entry.model === "string" ? entry.model : primaryRef);
+    const parsed = parseModelRef(selectedRef);
+    if (parsed?.provider === "mock") {
+      return { model: entry.model, maxRetries: 0, ref: selectedRef };
+    }
+    const routerModel = new ModelRouterLanguageModel(entry.model as never);
+    const wrapped = wrapLanguageModelWithBudget(routerModel as never, {
+      caller: options.caller,
+      primaryModel: primaryRef,
+      selectedModel: selectedRef,
+      isFallback: idx > 0,
+      runId: options.runId,
+      taskId: options.taskId,
+      conversationId: options.conversationId,
+      botId: options.botId,
+      signal: options.signal,
+      limiter: options.limiter,
+      maxRateLimitRetries: options.maxRateLimitRetries,
+      maxWaitMs: options.maxWaitMs,
+      classifyError: (msg, statusCode) => classifyModelError(msg, statusCode),
+      onDiagnostic: options.onDiagnostic,
+    });
+    return {
+      model: wrapped as unknown as MastraModelConfig,
+      maxRetries: 0,
+      ref: selectedRef,
+    };
+  });
+}
+
 // ── task-based model routing (Module J) ─────────────────────────────────
 
 /** Pick the best model config for a specific task capability without silently
@@ -129,21 +204,49 @@ export function routeModelForTask(capability: string, bot: Pick<Bot, "model" | "
 
 // ── provider error classification (rate-limit / auth / context length) ──
 
-export type ModelErrorKind = "rate_limit" | "auth" | "context_length" | "schema" | "transient" | "invalid_model" | "unknown";
+export type ModelErrorKind =
+  | "oversized_request"
+  | "rate_limit"
+  | "auth"
+  | "context_length"
+  | "schema"
+  | "transient"
+  | "invalid_model"
+  | "unknown";
 
-export function classifyModelError(message: string): { kind: ModelErrorKind; retryable: boolean; advice: string } {
+export function classifyModelError(
+  message: string,
+  statusCode?: number,
+): { kind: ModelErrorKind; retryable: boolean; advice: string; limitTokens?: number; requestedTokens?: number } {
   const m = message.toLowerCase();
-  if (/429|rate.?limit|quota|resource_exhausted|too many requests/.test(m)) {
-    return { kind: "rate_limit", retryable: true, advice: "Provider rate limit or quota reached; backoff or switch to a configured fallback model." };
+  const tpm = parseTpmLimitMessage(message);
+  if (statusCode === 413 || tpm.isSingleRequestTooLarge) {
+    return {
+      kind: "oversized_request",
+      retryable: false,
+      limitTokens: tpm.limitTokens,
+      requestedTokens: tpm.requestedTokens,
+      advice:
+        "Single request exceeds the model's TPM allowance. Do not retry identically — compact prompt/tool context or switch to a fallback model with higher TPM.",
+    };
   }
-  if (/401|403|unauthori[sz]ed|invalid.?api.?key|forbidden|authentication/.test(m)) {
+  if (statusCode === 401 || statusCode === 403 || /\b(401|403)\b|unauthori[sz]ed|invalid.?api.?key|forbidden|authentication/.test(m)) {
     return { kind: "auth", retryable: false, advice: "Check the provider API key in .env (do not retry blindly)." };
   }
-  if (/context.?length|maximum context|token limit|too many tokens|prompt is too long|max_tokens/.test(m)) {
-    return { kind: "context_length", retryable: false, advice: "Input or reasoning exceeded context window; trim prompt context or select a larger-context model." };
-  }
-  if (/404|model.?not.?found|does not exist|deprecated|unsupported model/.test(m)) {
+  if (statusCode === 404 || /\b404\b|model.?not.?found|does not exist|decommissioned|deprecated|unsupported model/.test(m)) {
     return { kind: "invalid_model", retryable: false, advice: "Model identifier is unavailable on this provider; verify catalog via Preflight." };
+  }
+  if (/context.?length|maximum context|too many tokens|prompt is too long|exceeds the context window/.test(m)) {
+    return { kind: "context_length", retryable: false, advice: "Input or reasoning exceeded context window; compact context or select a larger-context model." };
+  }
+  if (statusCode === 429 || /\b429\b|rate.?limit|quota|resource_exhausted|too many requests/.test(m)) {
+    return {
+      kind: "rate_limit",
+      retryable: true,
+      limitTokens: tpm.limitTokens,
+      requestedTokens: tpm.requestedTokens,
+      advice: "Temporary provider rate limit or quota reached; wait for Retry-After / reset window or switch to a configured fallback model.",
+    };
   }
   if (/json|schema|parse|structured output/.test(m)) {
     return { kind: "schema", retryable: true, advice: "Model returned malformed structured output; bounded repair retry applies." };

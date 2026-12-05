@@ -6,8 +6,17 @@ import { isIP } from "node:net";
 import { InputError } from "./errors";
 
 const TIMEOUT_MS = 20_000;
-const MAX_CHARS = 8000;
+const DEFAULT_MAX_CHARS = 2800;
+const DEFAULT_MAX_SEARCH_RESULTS = 4;
+const HARD_MAX_SEARCH_RESULTS = 6;
+const MAX_SNIPPET_CHARS = 220;
 const MAX_REDIRECTS = 5;
+
+export function webFetchMaxChars(): number {
+  const n = Number(process.env.NEXORA_WEB_FETCH_MAX_CHARS || DEFAULT_MAX_CHARS);
+  if (!Number.isFinite(n) || n < 300) return DEFAULT_MAX_CHARS;
+  return Math.min(Math.floor(n), 20_000);
+}
 
 export interface FetchResult {
   url: string;
@@ -76,14 +85,15 @@ export function assertSafePublicUrl(rawUrl: string): URL {
   return url;
 }
 
-/** Strip scripts/styles/tags and collapse whitespace into readable text. */
-function extractText(html: string): { title: string; text: string } {
+/** Strip scripts/styles/tags and collapse whitespace into bounded readable text. */
+function extractText(html: string, maxChars: number): { title: string; text: string; truncated: boolean; originalChars: number } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
+  const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim().slice(0, 180) : "";
   const body = html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, "\n")
@@ -97,10 +107,12 @@ function extractText(html: string): { title: string; text: string } {
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
-  return { title, text: body.slice(0, MAX_CHARS) };
+  const truncated = body.length > maxChars;
+  const text = truncated ? body.slice(0, maxChars).replace(/\s+\S*$/, "") : body;
+  return { title, text, truncated, originalChars: body.length };
 }
 
-export async function fetchUrl(rawUrl: string): Promise<FetchResult> {
+export async function fetchUrl(rawUrl: string, options?: { maxChars?: number }): Promise<FetchResult> {
   let current = assertSafePublicUrl(rawUrl);
   const accessedAt = new Date().toISOString();
   let res: Response | null = null;
@@ -169,8 +181,9 @@ export async function fetchUrl(rawUrl: string): Promise<FetchResult> {
     };
   }
   const html = await res.text();
-  const { title, text } = extractText(html);
-  const excerpt = text.slice(0, 320);
+  const cap = options?.maxChars ? Math.max(300, Math.min(options.maxChars, 20_000)) : webFetchMaxChars();
+  const { title, text, truncated, originalChars } = extractText(html, cap);
+  const excerpt = text.slice(0, 260);
   const insufficientEvidence = text.length < 40;
   return {
     url: rawUrl,
@@ -181,9 +194,13 @@ export async function fetchUrl(rawUrl: string): Promise<FetchResult> {
     excerpt,
     accessedAt,
     contentType,
-    truncated: text.length >= MAX_CHARS,
+    truncated,
     insufficientEvidence,
-    ...(insufficientEvidence ? { note: "Very little readable text returned (page may require JavaScript or login)." } : {}),
+    ...(insufficientEvidence
+      ? { note: "Very little readable text returned (page may require JavaScript or login)." }
+      : truncated
+        ? { note: `Compacted to ${text.length} of ${originalChars} chars to preserve inference token budget.` }
+        : {}),
   };
 }
 
@@ -195,7 +212,8 @@ export interface SearchHit {
 }
 
 /** DuckDuckGo's HTML endpoint: a real web search without an API key. */
-export async function duckDuckGoSearch(query: string, max = 6): Promise<SearchHit[]> {
+export async function duckDuckGoSearch(query: string, max = DEFAULT_MAX_SEARCH_RESULTS): Promise<SearchHit[]> {
+  const limit = Math.max(1, Math.min(max, HARD_MAX_SEARCH_RESULTS));
   const accessedAt = new Date().toISOString();
   const res = await fetch("https://html.duckduckgo.com/html/", {
     method: "POST",
@@ -217,8 +235,8 @@ export async function duckDuckGoSearch(query: string, max = 6): Promise<SearchHi
     const raw = match[1];
     const unwrapped = raw.match(/uddg=([^&]+)/)?.[1];
     const url = unwrapped ? decodeURIComponent(unwrapped) : raw;
-    const title = match[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    const snippet = (snippets[i] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const title = match[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const snippet = (snippets[i] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_SNIPPET_CHARS);
     if (title && url.startsWith("http")) {
       try {
         assertSafePublicUrl(url);
@@ -228,19 +246,20 @@ export async function duckDuckGoSearch(query: string, max = 6): Promise<SearchHi
       }
     }
     i++;
-    if (hits.length >= max) break;
+    if (hits.length >= limit) break;
   }
   return hits;
 }
 
 /** Wikipedia's public search API: a stable, keyless fallback provider. */
-export async function wikipediaSearch(query: string, max = 6): Promise<SearchHit[]> {
+export async function wikipediaSearch(query: string, max = DEFAULT_MAX_SEARCH_RESULTS): Promise<SearchHit[]> {
+  const limit = Math.max(1, Math.min(max, HARD_MAX_SEARCH_RESULTS));
   const accessedAt = new Date().toISOString();
   const url = new URL("https://en.wikipedia.org/w/api.php");
   url.searchParams.set("action", "query");
   url.searchParams.set("list", "search");
   url.searchParams.set("srsearch", query);
-  url.searchParams.set("srlimit", String(max));
+  url.searchParams.set("srlimit", String(limit));
   url.searchParams.set("format", "json");
   const res = await fetch(url, {
     headers: { "User-Agent": "Nexora-OpenCrewBot/2.0 (keyless public search fallback)" },
@@ -248,10 +267,10 @@ export async function wikipediaSearch(query: string, max = 6): Promise<SearchHit
   });
   if (!res.ok) throw new Error(`Wikipedia search ${res.status}: ${res.statusText}`);
   const json = (await res.json()) as { query?: { search?: Array<{ title: string; snippet: string }> } };
-  return (json.query?.search ?? []).map((r) => ({
-    title: r.title,
+  return (json.query?.search ?? []).slice(0, limit).map((r) => ({
+    title: r.title.slice(0, 140),
     url: `https://en.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g, "_"))}`,
-    snippet: r.snippet.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+    snippet: r.snippet.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_SNIPPET_CHARS),
     accessedAt,
   }));
 }
@@ -260,12 +279,13 @@ export async function wikipediaSearch(query: string, max = 6): Promise<SearchHit
  * Never fabricates results when offline or when no sources match. */
 export async function keylessSearch(
   query: string,
-  max = 6,
+  max = DEFAULT_MAX_SEARCH_RESULTS,
 ): Promise<{ provider: string; accessedAt: string; results: SearchHit[]; insufficientEvidence: boolean; error?: string }> {
+  const limit = Math.max(1, Math.min(max, HARD_MAX_SEARCH_RESULTS));
   const accessedAt = new Date().toISOString();
   const errors: string[] = [];
   try {
-    const results = await duckDuckGoSearch(query, max);
+    const results = await duckDuckGoSearch(query, limit);
     if (results.length) return { provider: "duckduckgo", accessedAt, results, insufficientEvidence: false };
   } catch (err) {
     errors.push(`duckduckgo: ${err instanceof Error ? err.message : String(err)}`);
@@ -274,7 +294,7 @@ export async function keylessSearch(
   const attempts = [query, words.slice(0, 5).join(" "), words.slice(0, 3).join(" ")].filter((q) => q.length > 2);
   for (const attempt of [...new Set(attempts)]) {
     try {
-      const results = await wikipediaSearch(attempt, max);
+      const results = await wikipediaSearch(attempt, limit);
       if (results.length) return { provider: "wikipedia", accessedAt, results, insufficientEvidence: false };
     } catch (err) {
       errors.push(`wikipedia: ${err instanceof Error ? err.message : String(err)}`);

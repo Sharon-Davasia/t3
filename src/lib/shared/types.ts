@@ -642,3 +642,37 @@ export interface MemoryFileRecord {
   updatedAt?: string;
   entries: MemoryProvenanceEntry[];
 }
+
+// ── sanitized inference budgeting & rate-limit diagnostics ──────────────
+
+export interface InferenceDiagnostic {
+  id: string;
+  at: string;
+  caller: "planner" | "turn" | "direct";
+  runId?: string;
+  taskId?: string;
+  conversationId?: string;
+  botId?: string;
+  primaryModel: string;
+  selectedModel: string;
+  isFallback: boolean;
+  provider: string;
+  limitTpm: number | null;
+  limitMaxRequestTokens: number | null;
+  limitMaxOutputTokens: number;
+  estimatedInputTokens: number;
+  toolSchemaTokens: number;
+  reasoningReserveTokens: number;
+  requestedOutputTokens: number;
+  totalEstimatedTokens: number;
+  actualInputTokens?: number;
+  actualOutputTokens?: number;
+  reductionActions: string[];
+  rateLimitWaitMs: number;
+  latencyMs: number;
+  outcome: "succeeded" | "failed" | "aborted" | "rejected_oversized";
+  errorKind?: string;
+  /** Redacted, truncated error message — never contains API keys or prompt content. */
+  error?: string;
+}
+

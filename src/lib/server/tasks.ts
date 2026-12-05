@@ -40,6 +40,7 @@ import {
 import { publish } from "./bus";
 import { AuthorizationError } from "./errors";
 import { classifyModelError } from "./model-router";
+import { OversizedRequestError } from "./inference-budget";
 
 const MAX_PARALLEL = Math.max(1, Number(process.env.OPENCREWBOT_MAX_PARALLEL_TASKS || 4));
 const DEFAULT_MAX_RETRIES = 2;
@@ -523,11 +524,11 @@ function classifyError(error: unknown, hasInFlightExternal: boolean): { retryabl
   if (error instanceof TimeoutError) {
     return { retryable: true, kind: "timeout", status: "timed_out" };
   }
-  if (error instanceof AuthorizationError) {
+  if (error instanceof AuthorizationError || error instanceof OversizedRequestError) {
     return { retryable: false, kind: "non_retryable", status: "failed" };
   }
   const msg = error instanceof Error ? error.message : String(error);
-  if (/rejected|denied|unauthorized|forbidden|invalid.?api.?key|budget reached|non-retryable/i.test(msg)) {
+  if (/rejected|denied|unauthorized|forbidden|invalid.?api.?key|budget reached|non-retryable|request too large/i.test(msg)) {
     return { retryable: false, kind: "non_retryable", status: "failed" };
   }
   const modelCls = classifyModelError(msg);

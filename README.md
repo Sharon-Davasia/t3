@@ -387,6 +387,17 @@ See `.env.example` for full inline documentation. Key variables:
 | `NEXORA_MCP_ALLOWED_DIRS` | Allowed root directories for bounded stdio MCP | Required if stdio enabled |
 | `SCHEDULER_POLL_MS` | Scheduler poll interval in ms (default `15000`) | Optional |
 | `OPENCREWBOT_ALLOWED_HOSTS` | Extra hostnames allowed by `src/proxy.ts` (supports explicit `*.domain`) | Localhost only by default |
+| `NEXORA_MAX_OUTPUT_TOKENS` | Default completion cap propagated as `max_tokens` (default `1024`) | Optional |
+| `NEXORA_GROQ_TPM` | Configurable local Groq TPM quota (account default `8000`, not a universal Groq limit; `0` disables) | Optional |
+| `NEXORA_GROQ_MAX_REQUEST_TOKENS` | Single-request token ceiling for Groq incl. tools, reasoning & output (default `7000`) | Optional |
+| `NEXORA_GROQ_RPM` | Configurable Groq requests-per-minute quota (default `30`) | Optional |
+| `NEXORA_MODEL_LIMITS_JSON` | JSON map of per-model `{ tpm, rpm, maxRequestTokens, maxOutputTokens }` overrides | Optional |
+| `NEXORA_RATE_LIMIT_MAX_WAIT_MS` | Max bounded, cancellation-aware wait for shared TPM quota (default `65000`) | Optional |
+| `NEXORA_WEB_FETCH_MAX_CHARS` | Max extracted webpage characters returned by `web_fetch` (default `2800`) | Optional |
+| `NEXORA_UPSTREAM_CONTEXT_CHARS` | Max upstream task output chars per dependency (default `1400`; total `3200`) | Optional |
+| `NEXORA_MEMORY_LAST_MESSAGES` | Recent conversation history window kept per agent session (default `10`) | Optional |
+
+> **Live inference budget note:** Groq defaults (`8,000` TPM / `7,000` max request tokens / `1,024` max output tokens) are configurable account-level defaults tailored for constrained free/on-demand tiers — adjust `NEXORA_<PROVIDER>_*` or `NEXORA_MODEL_LIMITS_JSON` in `.env` to match your actual provider quota. Sanitized inference diagnostics (actual selected model, fallback status, estimated vs. actual tokens, reduction actions, wait time, redacted errors) are exposed at `GET /api/usage`.
 
 ---
 

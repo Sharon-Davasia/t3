@@ -13,8 +13,21 @@ import { publish } from "./bus";
 import { keys } from "./config";
 import { mcpServerNames } from "./connectors";
 import { classifyTool } from "./permission-gate";
+import { compactWebPayload } from "./inference-budget";
 
 export const CODE_MODE_TOOL = "execute_typescript";
+
+/** Wrap a Mastra tool so verbose third-party web payloads (e.g. Tavily) are
+ * bounded to protect tight TPM budgets while preserving URLs, titles & excerpts. */
+function withBoundedOutput<T>(tool: T, maxChars: number, maxResults = 4): T {
+  const t = tool as { execute?: (...args: unknown[]) => Promise<unknown> };
+  if (!t || typeof t.execute !== "function") return tool;
+  const orig = t.execute.bind(t);
+  return {
+    ...(t as Record<string, unknown>),
+    execute: async (...args: unknown[]) => compactWebPayload(await orig(...args), maxChars, maxResults),
+  } as T;
+}
 
 function memoryTools(botId: string): ToolsInput {
   return {
@@ -50,35 +63,37 @@ function memoryTools(botId: string): ToolsInput {
 
 function webTools(): ToolsInput {
   const apiKey = process.env.TAVILY_API_KEY;
+  const maxChars = Math.max(400, Number(process.env.NEXORA_WEB_FETCH_MAX_CHARS || 2200));
+  const maxHits = Math.max(1, Math.min(6, Number(process.env.NEXORA_WEB_SEARCH_MAX_RESULTS || 4)));
   const tools: ToolsInput = {
     web_fetch: createTool({
       id: "web_fetch",
       description:
-        "Fetch a public http(s) web page over real HTTP (private/loopback URLs blocked) and return readable text, excerpt, HTTP status and access date.",
-      inputSchema: z.object({ url: z.string().describe("The public page URL to fetch.") }),
+        "Fetch a public http(s) web page (private/loopback URLs blocked) and return bounded readable text, excerpt, HTTP status and access date.",
+      inputSchema: z.object({ url: z.string().describe("Public page URL to fetch.") }),
       execute: async ({ url }) => {
         const { fetchUrl } = await import("./web-fetch");
-        return fetchUrl(url);
+        return fetchUrl(url, { maxChars });
       },
     }),
   };
   if (apiKey) {
     return {
       ...tools,
-      web_search: createTavilySearchTool({ apiKey }),
-      read_page: createTavilyExtractTool({ apiKey }),
-      crawl_site: createTavilyCrawlTool({ apiKey }),
+      web_search: withBoundedOutput(createTavilySearchTool({ apiKey }), Math.min(1400, maxChars), maxHits),
+      read_page: withBoundedOutput(createTavilyExtractTool({ apiKey }), maxChars, 3),
+      crawl_site: withBoundedOutput(createTavilyCrawlTool({ apiKey }), maxChars, 3),
     };
   }
   tools.web_search = createTool({
     id: "web_search",
     description:
-      "Search the public web for real (no API key required): DuckDuckGo with Wikipedia API fallback. Returns titles, URLs, snippets, and access timestamps. Never fabricates results.",
-    inputSchema: z.object({ query: z.string().min(1), maxResults: z.number().default(5) }),
+      "Search the public web (DuckDuckGo with Wikipedia fallback). Returns bounded titles, URLs, snippets and access timestamps. Never fabricates results.",
+    inputSchema: z.object({ query: z.string().min(1), maxResults: z.number().default(maxHits) }),
     execute: async ({ query, maxResults }) => {
       const { keylessSearch } = await import("./web-fetch");
       const terms = query.trim().replace(/[""]/g, "").split(/\s+/).slice(0, 8).join(" ");
-      return keylessSearch(terms, Math.min(maxResults ?? 5, 10));
+      return keylessSearch(terms, Math.min(maxResults ?? maxHits, 6));
     },
   });
   return tools;

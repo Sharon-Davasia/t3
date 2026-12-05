@@ -107,28 +107,70 @@ export function remember(input: RememberInput): string {
   return entry.trim();
 }
 
-/** The slice of a scope that fits a prompt: newest entries first, capped. */
-const PROMPT_CHARS = 4000;
+/** The slice of a scope that fits a prompt: relevance-ranked when a query is
+ * supplied, otherwise newest entries first, capped cleanly to save tokens. */
+const PROMPT_CHARS = 1800;
 
-function recentEntries(content: string, maxChars = PROMPT_CHARS): string {
-  if (!content.trim()) return "";
-  const sections = content.split(/\n(?=## )/);
-  const header = sections[0].startsWith("#") && !sections[0].startsWith("## ") ? `${sections[0]}\n` : "";
-  const entries = sections.filter((s) => s.startsWith("## ")).reverse();
-  let out = "";
-  for (const entry of entries) {
-    if (out.length + entry.length > maxChars) break;
-    out = `${entry}\n${out}`;
-  }
-  return `${header}${out}`.trim();
+function queryKeywords(query?: string): string[] {
+  if (!query) return [];
+  const stop = new Set(["this", "that", "with", "from", "have", "will", "your", "about", "into", "their", "what", "when", "where", "which", "please", "should", "could", "would", "task", "output"]);
+  return [...new Set((query.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !stop.has(w)))].slice(0, 16);
 }
 
-export function memoryForPrompt(): { user: string; project: string; decisions: string; taskHistory: string } {
+function recentEntries(content: string, maxChars = PROMPT_CHARS, query?: string): string {
+  if (!content.trim() || maxChars <= 0) return "";
+  const sections = content.split(/\n(?=## )/);
+  const header = sections[0].startsWith("#") && !sections[0].startsWith("## ") ? `${sections[0].trim()}\n` : "";
+  const entries = sections.filter((s) => s.startsWith("## "));
+  if (!entries.length) {
+    // Plain user-edited bullet list without `## ` headings (preserve fresh manual edits!).
+    const clean = content.trim();
+    return clean.length <= maxChars ? clean : `${clean.slice(0, maxChars).trimEnd()}\n… [trimmed]`;
+  }
+
+  const keywords = queryKeywords(query);
+  // Always keep newest entry + prioritize keyword-relevant entries when query is provided.
+  const ranked = entries.map((entry, idx) => {
+    const recencyRank = idx / Math.max(1, entries.length);
+    const lower = entry.toLowerCase();
+    const hits = keywords.reduce((n, kw) => n + (lower.includes(kw) ? 1 : 0), 0);
+    const isNewest = idx === entries.length - 1 ? 1 : 0;
+    return { entry, idx, score: hits * 3 + isNewest * 1.5 + recencyRank };
+  });
+  ranked.sort((a, b) => (keywords.length ? b.score - a.score : b.idx - a.idx));
+
+  const chosen: Array<{ entry: string; idx: number }> = [];
+  let used = header.length;
+  for (const r of ranked) {
+    if (used + r.entry.length + 2 > maxChars) {
+      if (chosen.length === 0 && maxChars > 140) {
+        chosen.push({ entry: `${r.entry.slice(0, Math.max(100, maxChars - header.length - 16)).trimEnd()}\n…`, idx: r.idx });
+      }
+      continue;
+    }
+    chosen.push({ entry: r.entry, idx: r.idx });
+    used += r.entry.length + 2;
+  }
+  chosen.sort((a, b) => a.idx - b.idx);
+  return `${header}${chosen.map((c) => c.entry).join("\n\n")}`.trim();
+}
+
+export interface MemoryPromptLimits {
+  query?: string;
+  userChars?: number;
+  projectChars?: number;
+  decisionsChars?: number;
+  taskHistoryChars?: number;
+}
+
+export function memoryForPrompt(limits?: MemoryPromptLimits): { user: string; project: string; decisions: string; taskHistory: string } {
+  const q = limits?.query;
   return {
-    user: recentEntries(readScope("user")),
-    project: recentEntries(readScope("project")),
-    decisions: recentEntries(readScope("decisions")),
-    taskHistory: recentEntries(readScope("task-history")),
+    // User formatting/currency preferences are always kept newest-first so manual edits apply immediately.
+    user: recentEntries(readScope("user"), limits?.userChars ?? 1200),
+    project: recentEntries(readScope("project"), limits?.projectChars ?? 1400, q),
+    decisions: recentEntries(readScope("decisions"), limits?.decisionsChars ?? 900, q),
+    taskHistory: recentEntries(readScope("task-history"), limits?.taskHistoryChars ?? 600, q),
   };
 }
 

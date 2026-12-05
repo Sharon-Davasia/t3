@@ -13,12 +13,13 @@ import type { MastraBrowser } from "@mastra/core/browser";
 import { LibSQLStore } from "@mastra/libsql";
 import { Memory } from "@mastra/memory";
 import { randomUUID } from "node:crypto";
-import type { Bot, BotModelConfig, ChatMessage, ConversationId, Part, RouteNote } from "@/lib/shared/types";
+import type { Bot, BotModelConfig, ChatMessage, ConversationId, InferenceDiagnostic, Part, RouteNote } from "@/lib/shared/types";
 import { MASTRA_DB_URL, OWNER_ID, isMock } from "./config";
 import { conversationGeneration, findApprovalByToolCall, getBot, saveMessage, saveUsageEvent } from "./db";
 import { publish } from "./bus";
 import { costUsd, costUsdFor, findModel } from "./models";
-import { modelChain, parseModelRef } from "./model-router";
+import { defaultMaxOutputTokens, guardedModelChain, parseModelRef } from "./model-router";
+import { isTightBudgetModel } from "./inference-budget";
 import { createMockModel } from "./mock-model";
 import { announceLiveView, createSession, releaseSession } from "./browserbase";
 import { buildConnectorTools, connectionsVersion } from "./connectors";
@@ -35,6 +36,9 @@ interface ActiveTurnMeta {
   conversationId: string;
   signal?: AbortSignal;
   modelOverride?: BotModelConfig;
+  query?: string;
+  capability?: string;
+  onDiagnostic?: (diag: InferenceDiagnostic) => void;
 }
 
 interface BotRuntime {
@@ -97,7 +101,8 @@ async function createBrowser(bot: Bot): Promise<MastraBrowser | undefined> {
 
 async function buildRuntime(bot: Bot): Promise<BotRuntime> {
   const holder: { bot: Bot; turn?: ActiveTurnMeta } = { bot };
-  const memory = new Memory({ storage: state.storage, options: { lastMessages: 40 } });
+  const lastMessages = Math.max(2, Math.min(40, Number(process.env.NEXORA_MEMORY_LAST_MESSAGES || 10)));
+  const memory = new Memory({ storage: state.storage, options: { lastMessages } });
   const builtIn = buildTools(bot);
   const connectors = await buildConnectorTools(bot, `bot-${bot.id}-${Date.now()}`);
   const capabilities = [...builtIn.capabilities, ...connectors.capabilities];
@@ -125,10 +130,44 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
   const agent = new Agent({
     id: `bot-${bot.id}`,
     name: bot.name,
-    instructions: () => systemPrompt(holder.bot, capabilities, builtIn.instructions),
+    instructions: () => {
+      const activeRef = holder.turn?.modelOverride?.primary ?? holder.bot.modelConfig?.primary ?? holder.bot.model;
+      const compact = isTightBudgetModel(activeRef);
+      const q = holder.turn?.query ?? "";
+      const cap = holder.turn?.capability ?? "";
+      const needsCodeStubs =
+        !compact ||
+        cap === "analysis" ||
+        cap === "financial-modelling" ||
+        cap === "code-review" ||
+        /\b(code|typescript|script|calculate|csv|xlsx|formula|execute_typescript)\b/i.test(q);
+      return systemPrompt(holder.bot, capabilities, builtIn.instructions, {
+        query: q,
+        compact,
+        includeToolInstructions: needsCodeStubs,
+      });
+    },
+    defaultOptions: () => ({
+      modelSettings: {
+        maxOutputTokens: defaultMaxOutputTokens(
+          holder.turn?.modelOverride ?? holder.bot.modelConfig,
+          holder.bot.model,
+        ),
+        maxRetries: 0,
+      },
+    }),
     model: isMock()
       ? createMockModel(bot.name)
-      : () => modelChain(holder.turn?.modelOverride ?? holder.bot.modelConfig, holder.bot.model),
+      : () =>
+          guardedModelChain(holder.turn?.modelOverride ?? holder.bot.modelConfig, holder.bot.model, {
+            caller: "turn",
+            runId: holder.turn?.runId,
+            taskId: holder.turn?.taskId,
+            conversationId: holder.turn?.conversationId,
+            botId: holder.bot.id,
+            signal: holder.turn?.signal,
+            onDiagnostic: (diag) => holder.turn?.onDiagnostic?.(diag),
+          }),
     tools: { ...gatedConnectors, ...gatedBuiltIn },
     memory,
   });
@@ -237,6 +276,10 @@ class TurnFolder {
   private readonly runId?: string;
   private readonly taskId?: string;
   private readonly attemptId?: string;
+  private readonly primaryModelRef: string;
+  private actualModelRef?: string;
+  private fallbackUsed = false;
+  private diagnostics: InferenceDiagnostic[] = [];
 
   constructor(
     conversationId: ConversationId,
@@ -251,6 +294,7 @@ class TurnFolder {
     this.runId = runId;
     this.taskId = taskId;
     this.attemptId = attemptId;
+    this.primaryModelRef = primaryModel ?? bot.modelConfig?.primary ?? bot.model;
     this.message = {
       id: randomUUID(),
       conversationId,
@@ -387,6 +431,21 @@ class TurnFolder {
     }
   }
 
+  recordDiagnostic(diag: InferenceDiagnostic) {
+    this.diagnostics.push(diag);
+    if (diag.outcome === "succeeded") {
+      this.actualModelRef = diag.selectedModel;
+      if (diag.isFallback || diag.selectedModel !== this.primaryModelRef) {
+        this.fallbackUsed = true;
+      }
+      if (this.message.model !== "mock") {
+        this.message.model = diag.selectedModel;
+      }
+    } else if (!this.actualModelRef) {
+      this.actualModelRef = diag.selectedModel;
+    }
+  }
+
   answer(toolCallId: string, answer: string) {
     const part = this.message.parts.find((p) => p.kind === "question" && p.toolCallId === toolCallId);
     if (part && part.kind === "question") part.answer = answer;
@@ -398,8 +457,16 @@ class TurnFolder {
     this.finished = true;
     const latencyMs = Math.max(0, Date.now() - this.startedAtMs);
     if (error) this.message.error = error;
-    if (this.message.error && status === "done" && !this.message.parts.some((p) => p.kind === "text" && p.text.trim())) {
-      status = "error";
+    const lastDiag = this.diagnostics[this.diagnostics.length - 1];
+    const hasAssistantText = this.message.parts.some((p) => p.kind === "text" && p.text.trim());
+    // Never falsely report successful inference when the last provider attempt failed and produced no text.
+    if (
+      status === "done" &&
+      !hasAssistantText &&
+      (this.message.error || (lastDiag && lastDiag.outcome !== "succeeded"))
+    ) {
+      status = lastDiag?.outcome === "aborted" ? "stopped" : "error";
+      this.message.error ??= lastDiag?.error ?? "Inference did not succeed.";
     }
     this.message.status = status;
     for (const p of this.message.parts) {
@@ -408,7 +475,15 @@ class TurnFolder {
       }
     }
     if (this.message.model !== "mock") {
-      const ref = this.message.model ?? "";
+      const ref = this.actualModelRef ?? this.message.model ?? this.primaryModelRef;
+      this.message.model = ref;
+      // Backfill actual token counts from diagnostics if controller missed a finish event.
+      if (this.input === 0 && this.output === 0 && this.diagnostics.length) {
+        for (const d of this.diagnostics) {
+          this.input += d.actualInputTokens ?? 0;
+          this.output += d.actualOutputTokens ?? 0;
+        }
+      }
       const model = await findModel(ref);
       const catalogCost = costUsd(model, this.input, this.output);
       const cost = catalogCost ?? costUsdFor(ref, this.input, this.output);
@@ -425,7 +500,10 @@ class TurnFolder {
         outputTokens: this.output,
         costUsd: cost,
         latencyMs,
-        error: status === "error" ? this.message.error : undefined,
+        fallbackUsed: this.fallbackUsed,
+        fallbackFrom: this.fallbackUsed ? this.primaryModelRef : undefined,
+        error: status === "error" ? (this.message.error ?? lastDiag?.error) : status === "stopped" ? "stopped" : undefined,
+        diagnostics: this.diagnostics.length ? this.diagnostics : undefined,
         createdAt: new Date().toISOString(),
       }).catch(() => {});
     } else {
@@ -463,6 +541,7 @@ export interface TurnRequest {
   runId?: string;
   taskId?: string;
   attemptId?: string;
+  capability?: string;
   signal?: AbortSignal;
   modelOverride?: BotModelConfig;
 }
@@ -495,6 +574,7 @@ async function executeTurn({
   runId,
   taskId,
   attemptId,
+  capability,
   signal,
   modelOverride,
 }: TurnRequest): Promise<ChatMessage> {
@@ -513,7 +593,17 @@ async function executeTurn({
   try {
     const { session, runtime } = await sessionFor(latest, conversationId);
     runtimeRef = runtime;
-    runtime.holder.turn = { runId, taskId, attemptId, conversationId, signal, modelOverride };
+    runtime.holder.turn = {
+      runId,
+      taskId,
+      attemptId,
+      conversationId,
+      signal,
+      modelOverride,
+      query: content.slice(0, 800),
+      capability,
+      onDiagnostic: (diag) => folder.recordDiagnostic(diag),
+    };
 
     if (signal) {
       onAbort = () => {
