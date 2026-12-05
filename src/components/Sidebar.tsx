@@ -1,18 +1,31 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardList, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, X } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Bot as BotIcon,
+  CalendarClock,
+  FileSearch,
+  GitBranch,
+  Home,
+  MoreHorizontal,
+  PanelLeft,
+  Pin,
+  Plug,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
-import { timeLabel } from "@/lib/client/format";
 import type { Bot, ConversationSummary, Room } from "@/lib/shared/types";
-import { useApp } from "./OpenCrewBotApp";
-import { BotAvatar, IconButton, Mascot, RoomAvatar } from "./ui";
-import { NebiusLogo } from "./NebiusLogo";
-
-type Row =
-  | { kind: "room"; id: string; room: Room; summary?: ConversationSummary }
-  | { kind: "bot"; id: string; bot: Bot; summary?: ConversationSummary };
+import { useApp, type WorkTab } from "./OpenCrewBotApp";
+import { BotAvatar, Mascot, NexoraLogo, RoomAvatar } from "./ui";
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void) {
   useEffect(() => {
@@ -36,7 +49,11 @@ export function Menu({
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, onClose);
   return (
-    <div ref={ref} role="menu" className={clsx("absolute z-40 min-w-48 rounded-2xl bg-raised p-1.5 shadow-pop ring-1 ring-line-strong", className)}>
+    <div
+      ref={ref}
+      role="menu"
+      className={clsx("absolute z-50 min-w-48 rounded-xl bg-raised p-1.5 text-ink shadow-pop ring-1 ring-line", className)}
+    >
       {items.map((item) => (
         <button
           key={item.label}
@@ -47,7 +64,7 @@ export function Menu({
             item.onClick();
           }}
           className={clsx(
-            "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] hover:bg-raised-2",
+            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors cursor-pointer hover:bg-hover",
             item.danger ? "text-danger" : "text-ink",
           )}
         >
@@ -59,43 +76,58 @@ export function Menu({
   );
 }
 
-function RowItem({ row }: { row: Row }) {
-  const { state, open, setInspector, toast } = useApp();
-  const [menu, setMenu] = useState(false);
-  const conversationId = `${row.kind === "room" ? "room" : "dm"}:${row.id}`;
-  const active = state.active === conversationId;
-  const summary = row.summary;
-  const running = summary?.running ?? [];
-  const name = row.kind === "room" ? row.room.name : row.bot.name;
-  const pinned = row.kind === "room" ? row.room.pinned : row.bot.pinned;
-  const memberColors =
-    row.kind === "room" ? row.room.memberIds.map((id) => state.bots.find((b) => b.id === id)?.color).filter((c): c is string => Boolean(c)) : [];
+const NAV_ITEMS: Array<{ tab: WorkTab; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; badge?: "approvals" }> = [
+  { tab: "home", label: "Command Home", icon: Home },
+  { tab: "canvas", label: "Execution Canvas", icon: GitBranch },
+  { tab: "approvals", label: "Approval Centre", icon: ShieldCheck, badge: "approvals" },
+  { tab: "agents", label: "Specialist Agents", icon: BotIcon },
+  { tab: "schedules", label: "Schedules", icon: CalendarClock },
+  { tab: "integrations", label: "Integrations & MCP", icon: Plug },
+  { tab: "skills", label: "Skills & Data Lab", icon: BarChart3 },
+  { tab: "memory", label: "Memory Workspace", icon: BookOpen },
+  { tab: "models", label: "Models & Usage", icon: Activity },
+  { tab: "audit", label: "Audit Log", icon: FileSearch },
+];
 
-  const runningNames = running.map((id) => state.bots.find((b) => b.id === id)?.name).filter(Boolean);
-  const preview = running.length
-    ? row.kind === "room"
-      ? `${runningNames.join(", ")} typing…`
-      : "typing…"
-    : summary?.lastMessage
-      ? `${summary.lastMessage.author === "You" ? "You: " : row.kind === "room" ? `${summary.lastMessage.author}: ` : ""}${summary.lastMessage.text}`
-      : row.kind === "room"
-        ? `${row.room.memberIds.length} bots`
-        : row.bot.title || row.bot.description;
+function ConversationRow({
+  kind,
+  id,
+  name,
+  subtitle,
+  pinned,
+  summary,
+  bot,
+  memberColors,
+}: {
+  kind: "room" | "bot";
+  id: string;
+  name: string;
+  subtitle: string;
+  pinned: boolean;
+  summary?: ConversationSummary;
+  bot?: Bot;
+  memberColors?: string[];
+}) {
+  const { state, mainView, open, setInspector, toast } = useApp();
+  const [menu, setMenu] = useState(false);
+  const conversationId = `${kind === "room" ? "room" : "dm"}:${id}`;
+  const active = mainView === "chat" && state.active === conversationId;
+  const running = summary?.running ?? [];
 
   const togglePin = async () => {
     try {
-      if (row.kind === "room") await api.updateRoom(row.id, { pinned: !pinned });
-      else await api.updateBot(row.id, { pinned: !pinned });
+      if (kind === "room") await api.updateRoom(id, { pinned: !pinned });
+      else await api.updateBot(id, { pinned: !pinned });
     } catch (error) {
       toast(error instanceof Error ? error.message : "Couldn't update.");
     }
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete ${name}? ${row.kind === "bot" ? "Its chat and MEMORY.md are deleted too." : "The room's chat is deleted too."}`)) return;
+    if (!window.confirm(`Delete ${name}? ${kind === "bot" ? "Its chat and MEMORY.md are deleted too." : "The room's chat is deleted too."}`)) return;
     try {
-      if (row.kind === "room") await api.deleteRoom(row.id);
-      else await api.deleteBot(row.id);
+      if (kind === "room") await api.deleteRoom(id);
+      else await api.deleteBot(id);
       if (active) open(null);
     } catch (error) {
       toast(error instanceof Error ? error.message : "Couldn't delete.");
@@ -108,7 +140,7 @@ function RowItem({ row }: { row: Row }) {
   };
 
   const items =
-    row.kind === "room"
+    kind === "room"
       ? [
           { label: pinned ? "Unpin" : "Pin to top", onClick: togglePin },
           { label: "Room settings", onClick: () => openWith("settings") },
@@ -118,7 +150,7 @@ function RowItem({ row }: { row: Row }) {
           { label: pinned ? "Unpin" : "Pin to top", onClick: togglePin },
           { label: "Edit profile", onClick: () => openWith("details") },
           { label: "Memory", onClick: () => openWith("memory") },
-          { label: "Delete bot", onClick: remove, danger: true },
+          { label: "Delete agent", onClick: remove, danger: true },
         ];
 
   return (
@@ -131,87 +163,46 @@ function RowItem({ row }: { row: Row }) {
         }}
         aria-current={active ? "page" : undefined}
         className={clsx(
-          "flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors",
-          active ? "bg-active" : "hover:bg-hover",
+          "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer",
+          active ? "bg-side-active text-side-ink ring-1 ring-[#ACBFFF]/25" : "text-side-mute hover:bg-side-hover hover:text-side-ink",
         )}
       >
-        {row.kind === "room" ? (
-          <RoomAvatar colors={memberColors} size={42} busy={running.length > 0} />
+        {kind === "room" ? (
+          <RoomAvatar colors={memberColors ?? []} size={24} busy={running.length > 0} onDark />
         ) : (
-          <BotAvatar bot={row.bot} size={42} busy={running.length > 0} />
+          bot && <BotAvatar bot={bot} size={24} busy={running.length > 0} onDark />
         )}
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-[15px] font-medium text-ink">
-              {name}
-              {pinned && <Pin size={11} className="shrink-0 rotate-45 text-faint" aria-label="Pinned" />}
-            </span>
-            {summary?.lastMessage && !running.length && (
-              <span className="shrink-0 text-[11.5px] text-faint transition-opacity group-hover:opacity-0">{timeLabel(summary.lastMessage.createdAt)}</span>
-            )}
+          <span className="flex items-center gap-1 truncate text-[12.5px] font-medium">
+            <span className="truncate">{name}</span>
+            {pinned && <Pin size={10} className="shrink-0 rotate-45 text-side-faint" aria-label="Pinned" />}
           </span>
-          <span className="mt-0.5 flex items-center justify-between gap-2">
-            <span className={clsx("truncate text-[13.5px]", running.length ? "text-ok" : "text-mute")}>{preview}</span>
-            {!!summary?.unread && !active && (
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-ink">
-                {summary.unread}
-              </span>
-            )}
-          </span>
+          {running.length > 0 ? (
+            <span className="block truncate text-[11px] text-[#4ADE80]">Working…</span>
+          ) : (
+            <span className="block truncate text-[10.5px] text-side-faint">{subtitle}</span>
+          )}
         </span>
+        {!!summary?.unread && !active && (
+          <span className="tnum inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">
+            {summary.unread}
+          </span>
+        )}
       </button>
-      <IconButton
-        label={`More for ${name}`}
+      <button
+        aria-label={`More for ${name}`}
         onClick={() => setMenu((m) => !m)}
-        className="absolute top-2 right-2 h-7 w-7 bg-raised-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-side-surface text-side-mute opacity-0 transition-opacity group-hover:opacity-100 hover:text-side-ink focus-visible:opacity-100"
       >
-        <MoreHorizontal size={15} />
-      </IconButton>
-      {menu && <Menu items={items} onClose={() => setMenu(false)} className="top-10 right-2" />}
+        <MoreHorizontal size={13} />
+      </button>
+      {menu && <Menu items={items} onClose={() => setMenu(false)} className="top-8 right-1" />}
     </li>
   );
 }
 
-/** Bottom bar: who powers the models, and the way to settings and keys. */
-function SidebarFooter() {
-  const { state, setPanel, mainView, setMainView } = useApp();
-  const status = state.status;
-  const missing = status ? Object.values(status.keys).filter((on) => !on).length : 0;
-  const settingsHint = status?.mock ? "Settings · mock mode until NEBIUS_API_KEY is set" : missing ? `Settings · ${missing} key${missing === 1 ? "" : "s"} not set` : "Settings";
-  return (
-    <div className="flex items-center gap-1 border-t border-line px-3 py-3">
-      <a
-        href="https://tokenfactory.nebius.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex h-10 min-w-0 shrink items-center gap-2 rounded-xl px-3 ring-1 ring-line transition-colors hover:bg-hover hover:ring-line-strong"
-        title="Models by Nebius Token Factory"
-      >
-        <span className="shrink-0 text-[10px] font-semibold tracking-[0.08em] text-faint uppercase">Powered by</span>
-        <NebiusLogo height={14} className="shrink-0" />
-      </a>
-      <IconButton
-        label="Work: runs, approvals, schedules and settings pages"
-        onClick={() => setMainView(mainView === "work" ? "chat" : "work")}
-        className={clsx(mainView === "work" && "bg-raised-2 text-ink")}
-      >
-        <ClipboardList size={18} />
-      </IconButton>
-      <IconButton label="Connections" onClick={() => setPanel({ kind: "connections" })}>
-        <Plug size={18} />
-      </IconButton>
-      <IconButton label={settingsHint} onClick={() => setPanel({ kind: "settings" })} className="relative">
-        <Settings size={18} />
-        {status && (status.mock || missing > 0) && (
-          <span className={clsx("absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-side", status.mock ? "bg-warn" : "bg-faint")} />
-        )}
-      </IconButton>
-    </div>
-  );
-}
-
 export function Sidebar() {
-  const { state, setPanel, setSidebarOpen } = useApp();
+  const { state, setPanel, setSidebarOpen, mainView, workTab, openWork, pendingApprovalCount } = useApp();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [newMenu, setNewMenu] = useState(false);
@@ -221,93 +212,252 @@ export function Sidebar() {
     if (searching) searchRef.current?.focus();
   }, [searching]);
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const all: Row[] = [
-      ...state.bots.map((bot) => ({ kind: "bot" as const, id: bot.id, bot, summary: state.summaries[`dm:${bot.id}`] })),
-      ...state.rooms.map((room) => ({ kind: "room" as const, id: room.id, room, summary: state.summaries[`room:${room.id}`] })),
-    ];
-    const matches = all.filter((r) => {
-      if (!q) return true;
-      const text = r.kind === "room" ? `${r.room.name} ${r.room.topic}` : `${r.bot.name} ${r.bot.title} ${r.bot.handle}`;
-      return text.toLowerCase().includes(q);
-    });
-    const recency = (r: Row) => r.summary?.lastMessage?.createdAt ?? (r.kind === "room" ? r.room.createdAt : r.bot.createdAt);
-    const isPinned = (r: Row) => (r.kind === "room" ? r.room.pinned : r.bot.pinned);
-    return matches.sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)) || recency(b).localeCompare(recency(a)));
-  }, [state.rooms, state.bots, state.summaries, query]);
+  const q = query.trim().toLowerCase();
+
+  const rooms = useMemo(
+    () =>
+      state.rooms
+        .filter((r) => !q || `${r.name} ${r.topic}`.toLowerCase().includes(q))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name)),
+    [state.rooms, q],
+  );
+
+  const bots = useMemo(
+    () =>
+      state.bots
+        .filter((b) => !q || `${b.name} ${b.title} ${b.handle}`.toLowerCase().includes(q))
+        .sort((a, b) => Number(b.handle === "chief-of-staff") - Number(a.handle === "chief-of-staff") || a.name.localeCompare(b.name)),
+    [state.bots, q],
+  );
+
+  const isMock = state.status?.mock;
 
   return (
-    <nav aria-label="Bots and rooms" className="flex h-full w-full flex-col bg-side">
-      <header className="flex h-16 shrink-0 items-center justify-end gap-1.5 px-3">
-        <IconButton label="Hide sidebar" onClick={() => setSidebarOpen(false)} className="mr-auto hidden md:inline-flex">
-          <PanelLeft size={18} />
-        </IconButton>
-        <IconButton
-          label="Search"
-          onClick={() => {
-            setSearching((s) => !s);
-            setQuery("");
-          }}
-          className={clsx("bg-raised", searching && "bg-raised-2 text-ink")}
+    <nav aria-label="Nexora navigation" className="flex h-full w-full flex-col bg-side text-side-ink select-none">
+      {/* Brand header */}
+      <header className="flex h-15 shrink-0 items-center justify-between gap-2 border-b border-side-line px-3.5">
+        <button
+          onClick={() => openWork("home")}
+          className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-tint rounded-lg"
         >
-          <Search size={17} />
-        </IconButton>
-        <div className="relative">
-          <IconButton label="New bot or room" onClick={() => setNewMenu((v) => !v)} className="bg-raised">
-            <Plus size={19} />
-          </IconButton>
-          {newMenu && (
-            <Menu
-              className="top-11 right-0"
-              onClose={() => setNewMenu(false)}
-              items={[
-                { label: "New bot", onClick: () => setPanel({ kind: "new-bot" }), icon: <Mascot color="#3b82f6" size={18} /> },
-                { label: "New room", onClick: () => setPanel({ kind: "new-room" }), icon: <RoomAvatar colors={["#22c55e", "#f59e0b"]} size={18} /> },
-              ]}
-            />
-          )}
+          <NexoraLogo size={30} className="shrink-0" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-white">Nexora</span>
+              {state.status && (
+                <span
+                  className={clsx(
+                    "rounded px-1.5 py-[1px] text-[9.5px] font-semibold tracking-wider uppercase",
+                    isMock ? "bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/30" : "bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30",
+                  )}
+                  title={isMock ? "Running in explicit scripted mock mode (no LLM key configured)" : "Live LLM provider configured"}
+                >
+                  {isMock ? "MOCK" : "LIVE"}
+                </span>
+              )}
+            </div>
+            <span className="block truncate text-[10px] font-medium tracking-[0.06em] text-side-faint uppercase">Workforce OS</span>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-0.5">
+          <button
+            aria-label="Search workspace"
+            onClick={() => {
+              setSearching((s) => !s);
+              setQuery("");
+            }}
+            className={clsx(
+              "inline-flex h-7 w-7 items-center justify-center rounded-lg text-side-mute transition-colors cursor-pointer hover:bg-side-hover hover:text-white",
+              searching && "bg-side-active text-white",
+            )}
+          >
+            <Search size={14} />
+          </button>
+          <div className="relative">
+            <button
+              aria-label="Create agent or room"
+              onClick={() => setNewMenu((v) => !v)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-side-mute transition-colors cursor-pointer hover:bg-side-hover hover:text-white"
+            >
+              <Plus size={15} />
+            </button>
+            {newMenu && (
+              <Menu
+                className="top-9 right-0"
+                onClose={() => setNewMenu(false)}
+                items={[
+                  { label: "New specialist (NL / YAML)", onClick: () => openWork("agents"), icon: <BotIcon size={14} className="text-accent" /> },
+                  { label: "New agent (manual)", onClick: () => setPanel({ kind: "new-bot" }), icon: <Mascot color="#5269AC" size={16} /> },
+                  { label: "New collaboration room", onClick: () => setPanel({ kind: "new-room" }), icon: <Users size={14} className="text-accent" /> },
+                ]}
+              />
+            )}
+          </div>
+          <button
+            aria-label="Collapse sidebar"
+            onClick={() => setSidebarOpen(false)}
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-side-mute transition-colors cursor-pointer hover:bg-side-hover hover:text-white md:inline-flex"
+          >
+            <PanelLeft size={14} />
+          </button>
         </div>
       </header>
 
-      <div className="flex flex-col items-center pt-1 pb-5">
-        <Mascot color="#f4f4f4" size={60} />
-        <span className="mt-2 text-[14px] font-medium">OpenCrewBot</span>
-      </div>
-
       {searching && (
-        <div className="px-3 pb-2">
-          <label className="flex h-10 items-center gap-2 rounded-full bg-raised px-3.5 ring-1 ring-line focus-within:ring-2 focus-within:ring-accent">
-            <Search size={15} className="text-faint" aria-hidden />
+        <div className="border-b border-side-line px-3 py-2">
+          <label className="flex h-8 items-center gap-2 rounded-lg bg-side-surface px-2.5 ring-1 ring-side-line focus-within:ring-accent-tint">
+            <Search size={13} className="text-side-faint" aria-hidden />
             <input
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setSearching(false)}
-              placeholder="Search"
-              aria-label="Search bots and rooms"
-              className="min-w-0 flex-1 bg-transparent text-[14px] placeholder:text-faint focus:outline-none"
+              placeholder="Filter rooms & agents…"
+              aria-label="Filter rooms and agents"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-white placeholder:text-side-faint focus:outline-none"
             />
             {query && (
-              <button aria-label="Clear search" onClick={() => setQuery("")} className="text-faint hover:text-ink">
-                <X size={14} />
+              <button aria-label="Clear filter" onClick={() => setQuery("")} className="text-side-faint hover:text-white">
+                <X size={12} />
               </button>
             )}
           </label>
         </div>
       )}
 
-      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {!state.loaded && <p className="px-3 py-6 text-sm text-mute">Loading…</p>}
-        {rows.map((row) => (
-          <RowItem key={`${row.kind}:${row.id}`} row={row} />
-        ))}
-        {state.loaded && rows.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-mute">{query ? "Nothing matches." : "No bots yet. Press + to make one."}</p>
-        )}
-      </ul>
+      {/* Scrollable rail */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+        {/* Core OS interfaces */}
+        <section aria-label="Workforce modules">
+          <p className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.08em] text-side-faint uppercase">Workforce OS</p>
+          <ul className="space-y-0.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = mainView === "work" && workTab === item.tab;
+              return (
+                <li key={item.tab}>
+                  <button
+                    onClick={() => openWork(item.tab)}
+                    aria-current={active ? "page" : undefined}
+                    className={clsx(
+                      "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer",
+                      active
+                        ? "bg-accent text-white shadow-xs"
+                        : "text-side-mute hover:bg-side-hover hover:text-white",
+                    )}
+                  >
+                    <Icon size={14.5} className={clsx("shrink-0", active ? "text-white" : "text-side-faint")} />
+                    <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+                    {item.badge === "approvals" && pendingApprovalCount > 0 && (
+                      <span
+                        className={clsx(
+                          "tnum inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+                          active ? "bg-white text-accent" : "bg-amber-400 text-[#101522]",
+                        )}
+                      >
+                        {pendingApprovalCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      <SidebarFooter />
+        {/* Collaboration rooms */}
+        <section aria-label="Collaboration rooms">
+          <div className="mb-1.5 flex items-center justify-between px-2">
+            <span className="text-[10px] font-semibold tracking-[0.08em] text-side-faint uppercase">Rooms ({rooms.length})</span>
+            <button
+              aria-label="New room"
+              onClick={() => setPanel({ kind: "new-room" })}
+              className="text-side-faint hover:text-white cursor-pointer"
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+          <ul className="space-y-0.5">
+            {rooms.map((room: Room) => (
+              <ConversationRow
+                key={room.id}
+                kind="room"
+                id={room.id}
+                name={room.name}
+                subtitle={`${room.memberIds.length} specialists · ${room.mode}`}
+                pinned={room.pinned}
+                summary={state.summaries[`room:${room.id}`]}
+                memberColors={room.memberIds
+                  .map((mid) => state.bots.find((b) => b.id === mid)?.color)
+                  .filter((c): c is string => Boolean(c))}
+              />
+            ))}
+            {state.loaded && rooms.length === 0 && (
+              <li className="px-2 py-2 text-[11.5px] text-side-faint">{q ? "No matching rooms." : "No rooms yet."}</li>
+            )}
+          </ul>
+        </section>
+
+        {/* Direct chats with specialists */}
+        <section aria-label="Specialist direct chats">
+          <div className="mb-1.5 flex items-center justify-between px-2">
+            <span className="text-[10px] font-semibold tracking-[0.08em] text-side-faint uppercase">Specialists ({bots.length})</span>
+            <button
+              aria-label="New specialist"
+              onClick={() => setPanel({ kind: "new-bot" })}
+              className="text-side-faint hover:text-white cursor-pointer"
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+          <ul className="space-y-0.5">
+            {!state.loaded && <li className="px-2 py-2 text-[11.5px] text-side-faint">Loading roster…</li>}
+            {bots.map((bot) => (
+              <ConversationRow
+                key={bot.id}
+                kind="bot"
+                id={bot.id}
+                name={bot.name}
+                subtitle={bot.title || `@${bot.handle}`}
+                pinned={bot.pinned}
+                summary={state.summaries[`dm:${bot.id}`]}
+                bot={bot}
+              />
+            ))}
+            {state.loaded && bots.length === 0 && (
+              <li className="px-2 py-2 text-[11.5px] text-side-faint">{q ? "No matching agents." : "No agents yet."}</li>
+            )}
+          </ul>
+        </section>
+      </div>
+
+      {/* Footer attribution & settings */}
+      <footer className="flex items-center justify-between gap-2 border-t border-side-line px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="truncate text-[10.5px] font-medium text-side-mute">OpenCrewBot foundation</p>
+          <p className="truncate text-[9.5px] text-side-faint">Local-first · MIT license</p>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            aria-label="Connections & MCP"
+            title="Connections & MCP"
+            onClick={() => openWork("integrations")}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-side-mute hover:bg-side-hover hover:text-white cursor-pointer"
+          >
+            <Plug size={14} />
+          </button>
+          <button
+            aria-label="Environment settings"
+            title="Environment settings"
+            onClick={() => setPanel({ kind: "settings" })}
+            className="relative inline-flex h-7 w-7 items-center justify-center rounded-lg text-side-mute hover:bg-side-hover hover:text-white cursor-pointer"
+          >
+            <Settings size={14} />
+            {isMock && <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400" />}
+          </button>
+        </div>
+      </footer>
     </nav>
   );
 }

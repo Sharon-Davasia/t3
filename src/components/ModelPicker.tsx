@@ -61,7 +61,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
 
   return (
     <Drawer title="Choose a model" onClose={onClose}>
-      <div className="sticky top-0 z-10 -mx-5 bg-side px-5 pt-1 pb-3">
+      <div className="sticky top-0 z-10 -mx-5 bg-app px-5 pt-1 pb-3">
         <div className="flex items-center gap-2">
           <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-raised px-3.5 ring-1 ring-line focus-within:ring-2 focus-within:ring-accent">
             <Search size={15} className="shrink-0 text-faint" aria-hidden />
@@ -118,7 +118,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11.5px] font-medium text-[#8db4ff]">{tag}</span>
+                    <span className="block text-[11.5px] font-medium text-accent">{tag}</span>
                     <span className="mt-0.5 block truncate text-[14.5px] font-medium text-ink">{model.label}</span>
                     <span className="mt-0.5 block text-[12.5px] text-mute">{why}</span>
                   </span>
@@ -127,7 +127,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
                     <br />
                     {price(model.outputPerM)} out
                   </span>
-                  <span className="w-4 shrink-0">{selected && <Check size={15} className="text-[#8db4ff]" />}</span>
+                  <span className="w-4 shrink-0">{selected && <Check size={15} className="text-accent" />}</span>
                 </button>
               );
             })}
@@ -155,7 +155,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
                   className={clsx("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left", i === active && "bg-raised")}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className={clsx("block truncate text-[14px]", selected ? "text-[#8db4ff]" : "text-ink")}>{m.label}</span>
+                    <span className={clsx("block truncate text-[14px]", selected ? "font-semibold text-accent" : "text-ink")}>{m.label}</span>
                     <span className="mt-0.5 block truncate text-[12px] text-faint">
                       {[m.provider, `${formatContext(m.context)} context`, m.vision && "vision", m.reasoning && "reasoning", !m.tools && "no tools"].filter(Boolean).join(" · ")}
                     </span>
@@ -163,7 +163,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
                   <span className="shrink-0 text-right text-[12px] text-mute tabular-nums">
                     {price(m.inputPerM)} / {price(m.outputPerM)}
                   </span>
-                  <span className="w-4 shrink-0">{selected && <Check size={14} className="text-[#8db4ff]" />}</span>
+                  <span className="w-4 shrink-0">{selected && <Check size={14} className="text-accent" />}</span>
                 </button>
               </li>
             );

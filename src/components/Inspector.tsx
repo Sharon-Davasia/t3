@@ -136,7 +136,7 @@ function BotConnections({ bot }: { bot: Bot }) {
           ))}
         </div>
       )}
-      <button onClick={() => setPanel({ kind: "connections" })} className="mt-2.5 text-[12.5px] font-medium text-[#8db4ff] hover:underline">
+      <button onClick={() => setPanel({ kind: "connections" })} className="mt-2.5 text-[12.5px] font-medium text-accent hover:underline cursor-pointer">
         Manage connections
       </button>
     </Card>
@@ -300,7 +300,7 @@ export function Inspector() {
   const setTab = (tab: InspectorTab) => setInspector({ open: true, tab });
 
   return (
-    <aside aria-label="Details" className="flex h-full w-full flex-col bg-side">
+    <aside aria-label="Details" className="flex h-full w-full flex-col bg-app text-ink">
       <div className="flex h-16 shrink-0 items-center justify-end px-3">
         <IconButton label="Close details" onClick={() => setInspector({ ...inspector, open: false })} className="bg-raised">
           <X size={17} />

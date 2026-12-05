@@ -9,7 +9,7 @@ import { useApp } from "./OpenCrewBotApp";
 import { ModelPicker } from "./ModelPicker";
 import { Button, Drawer, Field, Mascot, Segmented, Toggle, inputClass } from "./ui";
 
-export const BOT_COLORS = ["#3b82f6", "#f59e0b", "#ec4899", "#22c55e", "#8b5cf6", "#14b8a6", "#ef4444", "#eab308", "#f4f4f4"];
+export const BOT_COLORS = ["#5269AC", "#3B7A9E", "#6D5BA3", "#2E7D6B", "#B45309", "#BE123C", "#2563EB", "#475569", "#101522"];
 
 function blankBot(defaultModel: string): BotInput {
   return {
@@ -210,7 +210,7 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
       </div>
 
       {(dirty || !bot) && (
-        <div className="sticky bottom-0 -mx-5 mt-5 flex items-center justify-end gap-2 border-t border-line bg-side px-5 py-3">
+        <div className="sticky bottom-0 -mx-5 mt-5 flex items-center justify-end gap-2 border-t border-line bg-raised px-5 py-3">
           {bot && (
             <Button variant="ghost" onClick={() => setForm(initial)}>
               Discard

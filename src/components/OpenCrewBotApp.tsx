@@ -14,13 +14,22 @@ import { SettingsPanel } from "./SettingsPanel";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { WorkView } from "./WorkView";
 
-/** Modal sheets. Editing an existing bot or room happens in the inspector instead. */
 export type Panel = { kind: "new-bot" } | { kind: "new-room" } | { kind: "settings" } | { kind: "connections" } | null;
 
-/** Chat is the default main view; "work" shows the run dashboard pages. */
 export type MainView = "chat" | "work";
 
-/** Bots use details/memory/browser; rooms use members/settings. */
+export type WorkTab =
+  | "home"
+  | "canvas"
+  | "approvals"
+  | "agents"
+  | "schedules"
+  | "integrations"
+  | "skills"
+  | "memory"
+  | "models"
+  | "audit";
+
 export type InspectorTab = "details" | "memory" | "browser" | "members" | "settings";
 export interface InspectorState {
   open: boolean;
@@ -40,6 +49,11 @@ interface AppContext {
   toast: (message: string) => void;
   mainView: MainView;
   setMainView: (view: MainView) => void;
+  workTab: WorkTab;
+  openWork: (tab: WorkTab, runId?: string) => void;
+  selectedRunId: string | null;
+  setSelectedRunId: (id: string | null) => void;
+  pendingApprovalCount: number;
 }
 
 const Ctx = createContext<AppContext | null>(null);
@@ -75,38 +89,70 @@ export function OpenCrewBotApp() {
   const [inspector, setInspectorState] = useState<InspectorState>({ open: false, tab: "details" });
   const [sidebarOpen, setSidebarState] = useState(true);
   const [toastText, setToastText] = useState<string | null>(null);
-  const [mainView, setMainViewState] = useState<MainView>("chat");
+  const [mainView, setMainViewState] = useState<MainView>("work");
+  const [workTab, setWorkTabState] = useState<WorkTab>("home");
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
 
   const setMainView = useCallback((view: MainView) => {
     setMainViewState(view);
-    remember("opencrewbot:view", view);
+    remember("nexora:view", view);
   }, []);
+
+  const openWork = useCallback((tab: WorkTab, runId?: string) => {
+    setWorkTabState(tab);
+    setMainViewState("work");
+    if (runId !== undefined) setSelectedRunId(runId);
+    remember("nexora:view", "work");
+    remember("nexora:workTab", tab);
+    if (window.location.hash !== `#work:${tab}`) {
+      window.history.replaceState(null, "", `#work:${tab}`);
+    }
+  }, []);
+
   const activeRef = useRef<ConversationId | null>(null);
   useEffect(() => {
     activeRef.current = state.active;
   }, [state.active]);
 
-  // Layout preferences are read after mount so the server render stays stable.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage
-    setInspectorState({ open: isWide() && recall("opencrewbot:inspector", true), tab: "details" });
-    setSidebarState(recall("opencrewbot:sidebar", true));
-    setMainViewState(recall<MainView>("opencrewbot:view", "chat"));
+    setInspectorState({ open: isWide() && recall("nexora:inspector", false), tab: "details" });
+    setSidebarState(recall("nexora:sidebar", true));
+    const hash = decodeURIComponent(window.location.hash.slice(1));
+    if (hash.startsWith("work:")) {
+      const t = hash.slice(5) as WorkTab;
+      setWorkTabState(t);
+      setMainViewState("work");
+    } else if (hash.startsWith("dm:") || hash.startsWith("room:")) {
+      setMainViewState("chat");
+    } else {
+      setMainViewState(recall<MainView>("nexora:view", "work"));
+      setWorkTabState(recall<WorkTab>("nexora:workTab", "home"));
+    }
   }, []);
+
+  // Keep live pending approvals badge fresh via SSE version bumps.
+  useEffect(() => {
+    void api
+      .approvals("pending")
+      .then((d) => setPendingApprovalCount(d.approvals.length))
+      .catch(() => {});
+  }, [state.approvalsVersion, state.loaded]);
 
   const setInspector = useCallback((next: InspectorState) => {
     setInspectorState(next);
-    if (isWide()) remember("opencrewbot:inspector", next.open);
+    if (isWide()) remember("nexora:inspector", next.open);
   }, []);
 
   const setSidebarOpen = useCallback((open: boolean) => {
     setSidebarState(open);
-    remember("opencrewbot:sidebar", open);
+    remember("nexora:sidebar", open);
   }, []);
 
   const toast = useCallback((message: string) => {
     setToastText(message);
-    window.setTimeout(() => setToastText((t) => (t === message ? null : t)), 4000);
+    window.setTimeout(() => setToastText((t) => (t === message ? null : t)), 4200);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -130,6 +176,8 @@ export function OpenCrewBotApp() {
     (id: ConversationId | null) => {
       dispatch({ type: "open", id });
       if (id) {
+        setMainViewState("chat");
+        remember("nexora:view", "chat");
         void loadTranscript(id);
         if (window.location.hash !== `#${id}`) window.history.replaceState(null, "", `#${id}`);
       } else {
@@ -139,15 +187,13 @@ export function OpenCrewBotApp() {
     [loadTranscript],
   );
 
-  // First load: data, then the conversation from the URL (or the first pinned bot on wide screens).
   useEffect(() => {
     (async () => {
-      // Back from a Composio sign-in: say so, let bots reload their app tools, tidy the URL.
       const params = new URLSearchParams(window.location.search);
       const connected = params.get("connected");
       if (connected) {
         const ok = params.get("status") !== "failed";
-        toast(ok ? `${connected.charAt(0).toUpperCase()}${connected.slice(1)} connected. Switch it on for a bot in its Details.` : `Connecting ${connected} didn't finish.`);
+        toast(ok ? `${connected.charAt(0).toUpperCase()}${connected.slice(1)} connected. Toggle it on for an agent in its Details.` : `Connecting ${connected} didn't finish.`);
         if (ok) void api.connectionsChanged().catch(() => {});
         window.history.replaceState(null, "", window.location.pathname + window.location.hash);
         setPanel({ kind: "connections" });
@@ -157,20 +203,21 @@ export function OpenCrewBotApp() {
         dispatch({ type: "bootstrap", ...data });
         const fromHash = decodeURIComponent(window.location.hash.slice(1));
         const ids = new Set(data.conversations.map((c) => c.id));
-        if (fromHash && ids.has(fromHash)) open(fromHash);
-        else if (window.matchMedia("(min-width: 768px)").matches) {
-          const bot = data.bots.find((b) => b.pinned) ?? data.bots[0];
-          const room = data.rooms.find((r) => r.pinned) ?? data.rooms[0];
-          if (bot) open(`dm:${bot.id}`);
-          else if (room) open(`room:${room.id}`);
+        if (fromHash && ids.has(fromHash)) {
+          open(fromHash);
+        } else if (!fromHash.startsWith("work:") && data.bots.length) {
+          // Pre-select first specialist in background so toggling Chat is instant.
+          const lead = data.bots.find((b) => b.handle === "chief-of-staff") ?? data.bots[0];
+          dispatch({ type: "open", id: `dm:${lead.id}` });
+          void loadTranscript(`dm:${lead.id}`);
         }
       } catch (error) {
         toast(error instanceof Error ? error.message : "Couldn't reach the server.");
       }
     })();
-  }, [open, toast]);
+  }, [open, loadTranscript, toast]);
 
-  // One live stream for everything. After a drop, resync what we may have missed.
+  // One live SSE stream covering messages, runs, tasks, approvals, schedules, memory & integrations.
   useEffect(() => {
     let dropped = false;
     let refetch: number | undefined;
@@ -195,41 +242,59 @@ export function OpenCrewBotApp() {
     return () => source.close();
   }, [refresh, loadTranscript]);
 
-  // Reading a conversation that gets new replies keeps it read on the server too.
   const activeUnreadMarker = state.active ? state.transcripts[state.active]?.length : 0;
   useEffect(() => {
-    if (state.active && document.visibilityState === "visible") void api.read(state.active).catch(() => {});
-  }, [state.active, activeUnreadMarker]);
+    if (mainView === "chat" && state.active && document.visibilityState === "visible") {
+      void api.read(state.active).catch(() => {});
+    }
+  }, [mainView, state.active, activeUnreadMarker]);
 
   const value = useMemo(
-    () => ({ state, dispatch, open, refresh, setPanel, inspector, setInspector, sidebarOpen, setSidebarOpen, toast, mainView, setMainView }),
-    [state, open, refresh, inspector, setInspector, sidebarOpen, setSidebarOpen, toast, mainView, setMainView],
+    () => ({
+      state,
+      dispatch,
+      open,
+      refresh,
+      setPanel,
+      inspector,
+      setInspector,
+      sidebarOpen,
+      setSidebarOpen,
+      toast,
+      mainView,
+      setMainView,
+      workTab,
+      openWork,
+      selectedRunId,
+      setSelectedRunId,
+      pendingApprovalCount,
+    }),
+    [state, open, refresh, inspector, setInspector, sidebarOpen, setSidebarOpen, toast, mainView, setMainView, workTab, openWork, selectedRunId, pendingApprovalCount],
   );
-  const showInspector = inspector.open && Boolean(state.active);
+  const showInspector = mainView === "chat" && inspector.open && Boolean(state.active);
 
   return (
     <Ctx.Provider value={value}>
-      <div className="flex h-full w-full bg-app">
+      <div className="flex h-full w-full bg-app text-ink">
         <div
           className={clsx(
-            "h-full shrink-0 border-r border-line",
-            state.active ? "hidden" : "flex w-full",
-            sidebarOpen ? "md:flex md:w-[312px]" : "md:hidden",
+            "dark-rail h-full shrink-0 border-r border-side-line bg-side",
+            sidebarOpen ? "flex w-[268px]" : "hidden",
           )}
         >
           <Sidebar />
         </div>
-        <main className={clsx("relative h-full min-w-0 flex-1", state.active || mainView === "work" ? "flex" : "hidden md:flex")}>
+        <main className="relative flex h-full min-w-0 flex-1 bg-app">
           {mainView === "work" ? <WorkView /> : <ChatView />}
         </main>
         {showInspector && (
           <>
             <button
               aria-label="Close details"
-              className="fixed inset-0 z-30 bg-black/50 xl:hidden"
+              className="fixed inset-0 z-30 bg-[#101522]/35 xl:hidden"
               onClick={() => setInspector({ ...inspector, open: false })}
             />
-            <div className="fixed inset-y-0 right-0 z-30 w-full max-w-[400px] border-l border-line shadow-pop xl:static xl:z-auto xl:w-[380px] xl:max-w-none xl:shadow-none">
+            <div className="fixed inset-y-0 right-0 z-30 w-full max-w-[390px] border-l border-line bg-app shadow-pop xl:static xl:z-auto xl:w-[372px] xl:max-w-none xl:shadow-none">
               <Inspector />
             </div>
           </>
@@ -242,7 +307,7 @@ export function OpenCrewBotApp() {
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-raised-2 px-4 py-2.5 text-[13.5px] text-ink shadow-pop ring-1 ring-line-strong"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-side px-4 py-2.5 text-[13px] font-medium text-side-ink shadow-pop ring-1 ring-side-line"
         >
           {toastText}
         </div>

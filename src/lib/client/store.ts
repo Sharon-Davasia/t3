@@ -1,5 +1,6 @@
 // Client state: one reducer folds the bootstrap payload, transcript loads and
-// the live SSE events into what the UI renders.
+// ALL live SSE events (messages, runs, tasks, approvals, schedules, integrations)
+// into what the UI renders with immediate reactive version bumps.
 import type { AppStatus, Bot, ChatMessage, ConversationId, ConversationSummary, ModelOption, Room, ServerEvent } from "@/lib/shared/types";
 import { messagePreview } from "./format";
 
@@ -10,17 +11,16 @@ export interface AppState {
   rooms: Room[];
   models: ModelOption[];
   summaries: Record<ConversationId, ConversationSummary>;
-  /** Transcripts loaded so far, keyed by conversation. */
   transcripts: Record<ConversationId, ChatMessage[]>;
   active: ConversationId | null;
-  /** Bumped when a bot's MEMORY.md changes, so an open memory editor can refresh. */
   memoryVersion: Record<string, number>;
-  /** Finished bot replies already counted toward unread badges. */
   counted: Record<string, true>;
-  /** botId → Browserbase live view of that bot's open browser. */
   liveViews: Record<string, string>;
-  /** Bumped when apps or MCP servers change, so views refetch them. */
   connectionsVersion: number;
+  runsVersion: number;
+  approvalsVersion: number;
+  schedulesVersion: number;
+  integrationsVersion: number;
 }
 
 export const initialState: AppState = {
@@ -36,6 +36,10 @@ export const initialState: AppState = {
   counted: {},
   liveViews: {},
   connectionsVersion: 0,
+  runsVersion: 0,
+  approvalsVersion: 0,
+  schedulesVersion: 0,
+  integrationsVersion: 0,
 };
 
 export type Action =
@@ -64,7 +68,7 @@ function upsert(list: ChatMessage[], message: ChatMessage): ChatMessage[] {
 
 function touchSummary(state: AppState, message: ChatMessage, isNewReply: boolean): Record<ConversationId, ConversationSummary> {
   const prev = state.summaries[message.conversationId] ?? { id: message.conversationId, running: [], unread: 0 };
-  const author = message.role === "user" ? "You" : (state.bots.find((b) => b.id === message.botId)?.name ?? "Bot");
+  const author = message.role === "user" ? "You" : (state.bots.find((b) => b.id === message.botId)?.name ?? "Agent");
   const unread = state.active === message.conversationId ? 0 : prev.unread + (isNewReply ? 1 : 0);
   const text = messagePreview(message);
   return {
@@ -165,18 +169,18 @@ function applyEvent(state: AppState, event: ServerEvent): AppState {
       return { ...state, liveViews };
     }
     case "connections-changed":
+      return { ...state, connectionsVersion: state.connectionsVersion + 1, integrationsVersion: state.integrationsVersion + 1 };
     case "integrations-changed":
-      return { ...state, connectionsVersion: state.connectionsVersion + 1 };
+      return { ...state, integrationsVersion: state.integrationsVersion + 1, connectionsVersion: state.connectionsVersion + 1 };
     case "runs-changed":
     case "tasks-changed":
+      return { ...state, runsVersion: state.runsVersion + 1 };
     case "approvals-changed":
+      return { ...state, approvalsVersion: state.approvalsVersion + 1, runsVersion: state.runsVersion + 1 };
     case "schedules-changed":
-      // Work pages (tasks, approvals) refetch on their own timers until wired
-      // to these events in the UI module.
-      return state;
+      return { ...state, schedulesVersion: state.schedulesVersion + 1 };
     case "bots-changed":
     case "rooms-changed":
-      // The provider refetches the bootstrap payload for these.
       return state;
   }
 }

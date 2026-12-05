@@ -136,7 +136,7 @@ export function RoomForm({ room, onDone }: { room?: Room; onDone?: (room: Room) 
       </div>
 
       {(dirty || !room) && (
-        <div className="sticky bottom-0 -mx-5 mt-5 flex items-center justify-end gap-2 border-t border-line bg-side px-5 py-3">
+        <div className="sticky bottom-0 -mx-5 mt-5 flex items-center justify-end gap-2 border-t border-line bg-raised px-5 py-3">
           {room && (
             <Button variant="ghost" onClick={() => setForm(initial)}>
               Discard

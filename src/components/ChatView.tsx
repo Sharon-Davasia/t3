@@ -65,7 +65,7 @@ function TopBar({ bot, room, members, running }: { bot?: Bot; room?: Room; membe
               if (bot) openTab("browser");
               else open(`dm:${browserBotId}`);
             }}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-[13px] font-medium text-[#8db4ff] ring-1 ring-accent/30 hover:bg-[rgb(52_120_246/0.22)]"
+            className="flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-[13px] font-medium text-accent ring-1 ring-accent/30 hover:bg-accent-tint/40 cursor-pointer"
           >
             <MonitorPlay size={15} />
             <span className="hidden sm:inline">Watch the browser</span>

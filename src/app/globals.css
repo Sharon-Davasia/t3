@@ -1,35 +1,57 @@
 @import "tailwindcss";
 
-/* One dark theme, tuned for long chats. */
+/* Nexora — Autonomous Workforce OS Design System
+ * Clean light executive canvas (#F5F6FA), elevated cards (#FFFFFF),
+ * crisp dark navigation rail (#101522), slate-indigo brand accent (#5269AC),
+ * soft accent highlight (#ACBFFF), hairline border (#E0E4EC),
+ * secondary ink (#697386).
+ */
 :root {
-  color-scheme: dark;
-  --app: #111111;
-  --side: #161616;
-  --raised: #1d1d1d;
-  --raised-2: #262626;
-  --hover: #1f1f1f;
-  --active: #262626;
-  --line: #262626;
-  --line-strong: #333333;
-  --ink: #ececec;
-  --mute: #9b9b9b;
-  --faint: #6b6b6b;
-  --accent: #3478f6;
-  --accent-hover: #4a88f8;
-  --accent-soft: rgb(52 120 246 / 0.14);
-  --accent-ink: #ffffff;
-  --ok: #34c77b;
-  --warn: #e7a93a;
-  --warn-soft: rgb(231 169 58 / 0.1);
-  --danger: #f2615d;
-  --danger-soft: rgb(242 97 93 / 0.12);
-  --code: #262626;
-  --shadow: 0 10px 40px rgb(0 0 0 / 0.55);
+  color-scheme: light;
+  --app: #F5F6FA;
+  --side: #101522;
+  --side-surface: #182034;
+  --side-hover: #1E2840;
+  --side-active: #243150;
+  --side-line: #232E47;
+  --side-ink: #F5F6FA;
+  --side-mute: #9BA5BE;
+  --side-faint: #6E7A96;
+  --raised: #FFFFFF;
+  --raised-2: #EEF0F6;
+  --hover: #ECEFF6;
+  --active: #E6EBF7;
+  --line: #E0E4EC;
+  --line-strong: #CBD2DF;
+  --ink: #101522;
+  --mute: #697386;
+  --faint: #8A94A6;
+  --accent: #5269AC;
+  --accent-hover: #425796;
+  --accent-tint: #ACBFFF;
+  --accent-soft: rgb(172 191 255 / 0.28);
+  --accent-ink: #FFFFFF;
+  --ok: #15803D;
+  --ok-soft: #ECFDF3;
+  --warn: #B45309;
+  --warn-soft: #FEF7EC;
+  --danger: #BE123C;
+  --danger-soft: #FFF1F2;
+  --code: #EEF0F6;
+  --shadow: 0 12px 32px rgb(16 21 34 / 0.10), 0 2px 6px rgb(16 21 34 / 0.04);
+  --shadow-card: 0 1px 2px rgb(16 21 34 / 0.04), 0 1px 3px rgb(16 21 34 / 0.02);
 }
 
 @theme inline {
   --color-app: var(--app);
   --color-side: var(--side);
+  --color-side-surface: var(--side-surface);
+  --color-side-hover: var(--side-hover);
+  --color-side-active: var(--side-active);
+  --color-side-line: var(--side-line);
+  --color-side-ink: var(--side-ink);
+  --color-side-mute: var(--side-mute);
+  --color-side-faint: var(--side-faint);
   --color-raised: var(--raised);
   --color-raised-2: var(--raised-2);
   --color-hover: var(--hover);
@@ -41,17 +63,20 @@
   --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-tint: var(--accent-tint);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-code: var(--code);
   --shadow-pop: var(--shadow);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
+  --shadow-card: var(--shadow-card);
+  --font-sans: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
 }
 
 html,
@@ -63,112 +88,153 @@ body {
   background: var(--app);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: rgb(52 120 246 / 0.35);
+  background: rgb(172 191 255 / 0.55);
+  color: #101522;
 }
 
-/* Quiet scrollbars that only show up when you need them. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2e2e2e transparent;
+  scrollbar-color: #CBD2DF transparent;
 }
 
-/* Markdown inside messages */
+.dark-rail * {
+  scrollbar-color: #2C3957 transparent;
+}
+
+/* Crisp tabular numerals for metrics, latencies, budgets, and costs */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dot-grid backdrop for the visual Execution Canvas DAG */
+.canvas-grid {
+  background-color: #F8F9FC;
+  background-image: radial-gradient(#CBD2DF 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Markdown inside messages & deliverables */
 .prose-chat {
-  line-height: 1.6;
+  line-height: 1.65;
   overflow-wrap: anywhere;
+  color: var(--ink);
 }
 .prose-chat > * + * {
-  margin-top: 0.75em;
+  margin-top: 0.72em;
 }
 .prose-chat strong {
   font-weight: 600;
-  color: #f5f5f5;
+  color: #101522;
 }
 .prose-chat a {
-  color: #7fb0ff;
+  color: #5269AC;
   text-decoration: underline;
-  text-decoration-color: rgb(127 176 255 / 0.4);
+  text-decoration-color: rgb(82 105 172 / 0.35);
   text-underline-offset: 3px;
+}
+.prose-chat a:hover {
+  color: #425796;
 }
 .prose-chat ul {
   list-style: disc;
-  padding-left: 1.3em;
+  padding-left: 1.35em;
 }
 .prose-chat ol {
   list-style: decimal;
-  padding-left: 1.4em;
+  padding-left: 1.45em;
 }
 .prose-chat li::marker {
   color: var(--mute);
 }
 .prose-chat li + li {
-  margin-top: 0.35em;
+  margin-top: 0.3em;
 }
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3 {
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.3;
-  color: #f5f5f5;
+  letter-spacing: -0.015em;
+  color: #101522;
 }
 .prose-chat h1 {
-  font-size: 1.15em;
+  font-size: 1.2em;
 }
 .prose-chat h2 {
-  font-size: 1.07em;
+  font-size: 1.08em;
+}
+.prose-chat h3 {
+  font-size: 1em;
 }
 .prose-chat code {
   font-family: var(--font-mono);
-  font-size: 0.86em;
+  font-size: 0.85em;
   background: var(--code);
+  color: #101522;
   padding: 0.12em 0.4em;
   border-radius: 6px;
 }
 .prose-chat pre {
-  background: #0c0c0c;
-  border: 1px solid var(--line);
-  padding: 0.8em 1em;
+  background: #101522;
+  color: #F5F6FA;
+  border: 1px solid #232E47;
+  padding: 0.85em 1.05em;
   border-radius: 12px;
   overflow-x: auto;
-  font-size: 0.85em;
+  font-size: 0.84em;
 }
 .prose-chat pre code {
   background: none;
+  color: inherit;
   padding: 0;
 }
 .prose-chat blockquote {
-  border-left: 3px solid var(--line-strong);
-  padding-left: 0.9em;
+  border-left: 3px solid #5269AC;
+  background: rgb(172 191 255 / 0.12);
+  padding: 0.45em 0.9em;
+  border-radius: 0 8px 8px 0;
   color: var(--mute);
 }
 .prose-chat table {
   border-collapse: collapse;
-  font-size: 0.92em;
+  font-size: 0.9em;
   display: block;
   overflow-x: auto;
+  width: 100%;
+}
+.prose-chat th {
+  background: #F5F6FA;
+  font-weight: 600;
+  color: #101522;
 }
 .prose-chat th,
 .prose-chat td {
-  border: 1px solid var(--line-strong);
-  padding: 0.35em 0.7em;
+  border: 1px solid var(--line);
+  padding: 0.42em 0.72em;
   text-align: left;
 }
 .prose-chat hr {
-  border-color: var(--line-strong);
+  border-color: var(--line);
 }
 
+.bubble-user .prose-chat,
 .bubble-user .prose-chat a,
-.bubble-user .prose-chat strong {
-  color: inherit;
+.bubble-user .prose-chat strong,
+.bubble-user .prose-chat h1,
+.bubble-user .prose-chat h2,
+.bubble-user .prose-chat h3 {
+  color: #FFFFFF;
 }
 .bubble-user .prose-chat code,
 .bubble-user .prose-chat pre {
-  background: rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.18);
+  color: #FFFFFF;
   border-color: transparent;
 }
 
@@ -182,9 +248,7 @@ body {
   animation-delay: 0.3s;
 }
 @keyframes typing {
-  0%,
-  60%,
-  100% {
+  0%, 60%, 100% {
     opacity: 0.25;
     transform: translateY(0);
   }
@@ -194,26 +258,34 @@ body {
   }
 }
 
-/* Mascots blink now and then. */
+.dag-pulse {
+  animation: dagPulse 1.9s infinite ease-in-out;
+}
+@keyframes dagPulse {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.4; }
+}
+
 .mascot-eyes {
   transform-origin: center;
   transform-box: fill-box;
   animation: blink 6s infinite;
 }
 @keyframes blink {
-  0%,
-  96%,
-  100% {
-    transform: scaleY(1);
-  }
-  98% {
-    transform: scaleY(0.1);
-  }
+  0%, 96%, 100% { transform: scaleY(1); }
+  98% { transform: scaleY(0.1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .typing-dot,
-  .mascot-eyes {
-    animation: none;
+  .mascot-eyes,
+  .dag-pulse {
+    animation: none !important;
   }
 }

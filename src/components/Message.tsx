@@ -102,7 +102,7 @@ function ToolChip({ message, part }: { message: ChatMessage; part: ToolPart }) {
                 watch();
               }}
               onKeyDown={(e) => e.key === "Enter" && watch()}
-              className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-[#8db4ff]"
+              className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent"
             >
               Watch live
             </span>
@@ -135,7 +135,7 @@ function SourceList({ sources }: { sources: Source[] }) {
             target="_blank"
             rel="noopener noreferrer"
             title={s.url}
-            className="inline-flex max-w-64 items-center gap-1.5 rounded-full bg-raised-2 px-2.5 py-1 text-[12.5px] text-ink transition-colors hover:bg-[#303030]"
+            className="inline-flex max-w-64 items-center gap-1.5 rounded-full bg-raised-2 px-2.5 py-1 text-[12.5px] text-ink ring-1 ring-line transition-colors hover:bg-hover"
           >
             <span className="text-faint">{i + 1}</span>
             <span className="truncate">{s.title}</span>
@@ -285,16 +285,37 @@ export function MessageItem({ message, bot, showAuthor }: { message: ChatMessage
   return (
     <div className="group flex flex-col items-start">
       {showAuthor && (
-        <div className="mb-1.5 flex items-center gap-2 pl-1">
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5 pl-1">
           {bot && <BotAvatar bot={bot} size={22} />}
-          <span className="text-[13.5px] font-medium text-ink">{bot?.name ?? "Deleted bot"}</span>
-          {route && <span className="text-[12px] text-faint">{route}</span>}
+          <span className="text-[13.5px] font-semibold text-ink">{bot?.name ?? "Former agent"}</span>
+          {message.collab && (
+            <span
+              className={clsx(
+                "rounded-full px-2 py-0.5 text-[10.5px] font-semibold tracking-[0.01em]",
+                message.collab.type === "challenge" && "bg-danger-soft text-danger ring-1 ring-[#FECDD3]",
+                message.collab.type === "verify_request" && "bg-warn-soft text-warn ring-1 ring-[#FDE68A]",
+                message.collab.type === "delegate" && "bg-[#EDF1FC] text-accent ring-1 ring-[#ACBFFF]/80",
+                message.collab.type === "question" && "bg-[#EDF1FC] text-accent ring-1 ring-[#ACBFFF]/80",
+                message.collab.type === "share" && "bg-ok-soft text-ok ring-1 ring-[#BBF7D0]",
+                message.collab.type === "result" && "bg-raised-2 text-mute ring-1 ring-line",
+              )}
+              title={
+                message.collab.parentMessageId
+                  ? `Linked to parent message ${message.collab.parentMessageId} (hop depth ${message.collab.depth})`
+                  : `Hop depth ${message.collab.depth}`
+              }
+            >
+              {message.collab.type.replace("_", " ")}
+              {(message.collab.depth ?? 0) > 0 ? ` · hop ${message.collab.depth}` : ""}
+            </span>
+          )}
+          {route && <span className="text-[11.5px] text-faint">{route}</span>}
         </div>
       )}
-      <div className="flex w-full max-w-[min(680px,92%)] min-w-0 flex-col items-start gap-2">
+      <div className="flex w-full max-w-[min(700px,92%)] min-w-0 flex-col items-start gap-2">
         {blocks.map((block, b) =>
           block.kind === "bubble" ? (
-            <div key={b} className="w-fit max-w-full min-w-0 space-y-2.5 rounded-[22px] bg-raised px-4 py-3">
+            <div key={b} className="w-fit max-w-full min-w-0 space-y-2.5 rounded-2xl bg-raised px-4 py-3 shadow-card ring-1 ring-line">
               {block.parts.map(({ part, index }) =>
                 part.kind === "text" ? (
                   <Markdown key={index} text={part.text} />
