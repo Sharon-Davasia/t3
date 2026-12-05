@@ -6,8 +6,8 @@ description: Finds competitors, pricing, trends and audience insights, always wi
 emoji: 🔎
 color: "#2f7df6"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [market-research, competitor-analysis]
 tools:
   webSearch: true

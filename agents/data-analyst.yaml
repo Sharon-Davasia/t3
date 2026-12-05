@@ -6,8 +6,8 @@ description: Analyses spreadsheets and datasets with real calculations, charts a
 emoji: 📊
 color: "#8b5cf6"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [data-analysis, financial-modelling]
 tools:
   webSearch: false

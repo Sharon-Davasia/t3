@@ -131,6 +131,11 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
       : () => modelChain(holder.turn?.modelOverride ?? holder.bot.modelConfig, holder.bot.model),
     tools: { ...gatedConnectors, ...gatedBuiltIn },
     memory,
+    defaultOptions: {
+      modelSettings: {
+        maxOutputTokens: 1536,
+      },
+    },
   });
   const browser = await createBrowser(bot);
   const controller = new AgentController({
