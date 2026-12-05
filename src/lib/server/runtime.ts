@@ -170,11 +170,6 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
           }),
     tools: { ...gatedConnectors, ...gatedBuiltIn },
     memory,
-    defaultOptions: {
-      modelSettings: {
-        maxOutputTokens: 1536,
-      },
-    },
   });
   const browser = await createBrowser(bot);
   const controller = new AgentController({
