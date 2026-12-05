@@ -1,0 +1,98 @@
+{
+  "note": "Completely unrelated domain confirming zero hard-coded MeetUniversity templates in planner or engine (mock LLM mode).",
+  "containsMeetUniversity": false,
+  "taskTitles": [
+    "Draft business deliverable & assets",
+    "Consolidate into final business deliverable"
+  ],
+  "run": {
+    "id": "766cd467",
+    "title": "Evaluate launching a solar-powered cold-chain milk chilling pilot for rural dairy cooperat",
+    "instruction": "Evaluate launching a solar-powered cold-chain milk chilling pilot for rural dairy cooperatives in Anand, Gujarat: compare vendor architectures, outline unit-economics variables, flag risks, and prepare a stakeholder brief.",
+    "status": "done",
+    "planningMode": "heuristic",
+    "executionMode": "mock",
+    "plannerFallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true).",
+    "plan": {
+      "objective": "Evaluate launching a solar-powered cold-chain milk chilling pilot for rural dairy cooperatives in Anand, Gujarat: compare vendor architectures, outline unit-economics variables, flag risks, and prepare a stakeholder brief.",
+      "required_capabilities": [
+        "writing",
+        "consolidation"
+      ],
+      "missing_specialists": [
+        {
+          "name": "Solar Energy Analyst",
+          "role": "Renewable energy economics, policy and grid specialist",
+          "reason": "Instruction requests domain-specific solar energy feasibility, regulations, or unit economics.",
+          "suggestedSkills": [
+            "market-research",
+            "financial-modelling"
+          ],
+          "permissionLevel": "ask_first",
+          "description": "Renewable energy economics, policy and grid specialist. Instruction requests domain-specific solar energy feasibility, regulations, or unit economics."
+        }
+      ],
+      "memory_consulted": [
+        "user"
+      ],
+      "expected_deliverable_format": "Executive summary, evidence-backed analysis, comparison table, strategic opportunities & sources",
+      "verification_requirements": [
+        "Cite source URLs and access dates for public-web claims",
+        "Mark unavailable or unpublished pricing honestly as unknown",
+        "Separate verified tool outputs from interpretation and assumptions"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Draft business deliverable & assets",
+          "capability": "writing",
+          "agent": "Content Writer",
+          "depends_on": [],
+          "needs_approval": false,
+          "skills_required": [
+            "presentation-creation"
+          ],
+          "expected_output": "Draft content, calendar, or actionable communication artifact",
+          "input": "Draft the structured sections, copy, calendar, or plan requested by: \"Evaluate launching a solar-powered cold-chain milk chilling pilot for rural dairy cooperatives in Anand, Gujarat: compare vendor architectures, outline unit-economics variables, flag risks, and prepare a stakeholder brief.\". Ground claims in upstream task outputs and flag any unverified assumptions."
+        },
+        {
+          "id": "t2",
+          "title": "Consolidate into final business deliverable",
+          "capability": "consolidation",
+          "agent": "Chief of Staff",
+          "depends_on": [
+            "t1"
+          ],
+          "needs_approval": false,
+          "expected_output": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+          "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Evaluate launching a solar-powered cold-chain milk chilling pilot for rural dairy cooperatives in Anand, Gujarat: compare vendor architectures, outline unit-economics variables, flag risks, and prepare a stakeholder brief.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items."
+        }
+      ],
+      "source": "heuristic",
+      "fallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true)."
+    },
+    "missingSpecialists": [
+      {
+        "name": "Solar Energy Analyst",
+        "role": "Renewable energy economics, policy and grid specialist",
+        "reason": "Instruction requests domain-specific solar energy feasibility, regulations, or unit economics.",
+        "suggestedSkills": [
+          "market-research",
+          "financial-modelling"
+        ],
+        "permissionLevel": "ask_first",
+        "description": "Renewable energy economics, policy and grid specialist. Instruction requests domain-specific solar energy feasibility, regulations, or unit economics."
+      }
+    ],
+    "routingWarnings": [],
+    "createdAt": "2026-12-05T10:01:27.535Z",
+    "deliverableKind": "complete",
+    "concurrencyEvidence": {
+      "maxConcurrent": 1,
+      "overlaps": [],
+      "verified": false
+    },
+    "completedAt": "2026-12-05T10:01:30.541Z",
+    "deliverable": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Synthesise ONLY the verified completed task outputs above into ONE cohesive deliverable: executive summary first, structured substance and tables, recommendations, source URLs, and explicit disclosure of unknowns or inco\"\n\n**Active memory applied (loaded from Markdown):**\n- Always report currency in Indian Rupees (INR / ₹) with lakhs/crores notation.\n- Structure executive summaries in exactly 5 numbered sections.\n- Test token redaction «redacted 40 chars».\n- 4 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 0 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 2 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*\n\n---\n## Execution Integrity & Coverage Summary\n- **Planning mode:** `heuristic` (Mock mode active (no live LLM provider configured or MOCK_MODE=true).)\n- **Execution mode:** `mock`\n- **Outcome classification:** `complete` (2/2 active tasks succeeded)\n- **Parallel concurrency evidence:** peak 1 concurrent task(s) (sequential execution)"
+  }
+}

@@ -1,24 +1,38 @@
-# COSTS.md
+# Model Pricing, Unverified Cost Policy & Budget Controls
 
-All costs below are USD per 1M tokens unless noted. In mock mode (no key) **nothing accrues** — the scripted model is free and local.
+## 1. Honest `null` Pricing Policy
 
-| Provider | Models | Input | Output | Notes |
-|---|---|---|---|---|
-| Nebius Token Factory | e.g. MiniMaxAI/MiniMax-M3 | $0.30 | $1.20 | live-priced from the catalog (`/api/models`) |
-| Anthropic | claude-sonnet-4-5 | $3 | $15 | static estimate (docs only) |
-| Anthropic | claude-haiku-4-5 | $1 | $5 | static estimate |
-| Google | gemini-2.5-flash / pro | $0.30 / $1.25 | $2.50 / $10 | static estimate |
-| OpenAI | gpt-4o / mini | $2.50 / $0.15 | $10 / $0.60 | static estimate |
-| Local (Ollama) | any | $0 | $0 | hardware only |
+A critical integrity defect in the inherited snapshot was treating unknown model pricing as `$0.00 / 1M tokens`, which made usage dashboards falsely report free execution.
 
-Non-Nebius prices are estimates for cost tracking and are only applied to models in the static table; unknown models record tokens but cost `null` (never invented).
+In **Nexora (`src/lib/server/models.ts` & `src/lib/server/db.ts`)**:
+- `ModelOption.inputPerM` and `ModelOption.outputPerM` have type **`number | null`**.
+- Any model without a verified reference price carries `null` (rendered in the UI as **`Unverified`** alongside `pricingNote`).
+- `UsageSummary` separates `pricedEvents` from `unpricedEvents` (`hasUnpricedUsage: boolean`) and exposes `estimatedCostUsd: number | null`. When unpriced events exist, the dashboard explicitly warns operators that the dollar total covers priced events only.
+- All reference per-million-token figures are **estimates only** — verify against your provider's live billing invoice before relying on them for accounting.
 
-**Non-model services** (optional keys): Tavily has a free tier (1k credits/mo) then paid plans; GitHub API free with a PAT (5k req/h authenticated); Notion/Slack free tiers sufficient for demos; Browserbase charges per session-hour; Composio free tier for a few apps.
+## 2. Supported Providers (`src/lib/server/model-router.ts`)
 
-**Where tracked:** every turn writes a `usage_events` row (provider, tokens, cost, run/task/bot ids); rollups at `GET /api/usage` and the Work → "Models & cost" page. Per-reply cost shows in chat. There is no hard spend cap yet (see LIMITATIONS).
+| Provider | Env Var(s) | Free / Low-Cost Tier Notes |
+| --- | --- | --- |
+| Google Gemini | `GOOGLE_GENERATIVE_AI_API_KEY` / `GOOGLE_API_KEY` | Check Google AI Studio current quota |
+| Groq | `GROQ_API_KEY` | Fast inference; check current free-tier TPM limits |
+| Nebius Token Factory | `NEBIUS_API_KEY` | Upstream OpenCrewBot default provider |
+| OpenAI | `OPENAI_API_KEY` | Pay-as-you-go |
+| Anthropic | `ANTHROPIC_API_KEY` | Pay-as-you-go |
+| OpenAI-Compatible | `OPENAI_COMPAT_BASE_URL` (+ optional `_API_KEY`) | Custom gateways (OpenRouter, Together, vLLM) — pricing marked `Unverified` unless catalogued |
+| Ollama (Local) | `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434/v1`) | Zero API charge (local electricity/hardware) |
+| Explicit Mock | *(none required)* | Deterministic local mock; clearly badged `[MOCK]` |
 
-**Google Gemini (used, LIVE):** free tier — 20 requests/day on gemini-3-flash-preview (which is why the fallback to gemini-flash-lite-latest engages); no billing attached, actual spend **$0.00**. Prices if upgraded: ~$0.30/$2.50 per 1M (estimates, see table above).
+## 3. Built-In Run & Room Budgets
 
-**Notion / GitHub / MCP (used, LIVE):** free tiers only — Notion integration API is free, GitHub API free with a PAT (5k/h), the filesystem MCP server is local. Actual spend **$0.00**.
+Operators can cap any orchestrated run directly in `Command Home` or `POST /api/runs`:
+- `maxTokens` — stops dispatching new turns/tasks when cumulative token budget is exhausted.
+- `maxRequests` — bounds total LLM calls per run.
+- `maxEstimatedCostUsd` — stops execution once estimated spend reaches the threshold.
+- `maxDurationMs` / per-task timeout — propagates real `AbortSignal` cancellations.
+- Collaboration rooms additionally cap hop depth, burst turns, and duplicate messages.
 
-**This project's total actual spend: $0.00** — everything ran on free tiers and local components.
+## 4. Actual Cost Spent in This Sandbox
+
+- **LLM spend:** `$0.00` (no LLM API keys configured; executed in explicit `[MOCK]` mode).
+- **GitHub API spend:** `$0.00` (read-only `/rate_limit` + repository inspection calls; `4986/5000` hourly requests remaining).

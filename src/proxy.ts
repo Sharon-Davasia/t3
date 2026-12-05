@@ -12,12 +12,21 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
-function allowedHosts(): Set<string> {
-  const extra = (process.env.OPENCREWBOT_ALLOWED_HOSTS ?? "")
+function isHostAllowed(host: string): boolean {
+  const h = host.toLowerCase();
+  if (LOCAL_HOSTS.has(h)) return true;
+  const extras = (process.env.OPENCREWBOT_ALLOWED_HOSTS ?? "")
     .split(",")
-    .map((h) => h.trim().toLowerCase())
+    .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
-  return new Set([...LOCAL_HOSTS, ...extra]);
+  for (const entry of extras) {
+    if (entry === h) return true;
+    // Allow explicit wildcard suffix (e.g. "*.e2b.app") ONLY when explicitly set in OPENCREWBOT_ALLOWED_HOSTS.
+    if (entry.startsWith("*.") && h.endsWith(entry.slice(1)) && h.length > entry.length - 1) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function hostname(hostHeader: string | null): string {
@@ -30,8 +39,8 @@ const forbidden = (why: string) => NextResponse.json({ error: `Blocked: ${why}` 
 
 export function proxy(request: NextRequest) {
   const host = request.headers.get("host");
-  if (!allowedHosts().has(hostname(host).toLowerCase())) {
-    return forbidden("OpenCrewBot only answers on localhost. Set OPENCREWBOT_ALLOWED_HOSTS to serve it on another host name.");
+  if (!isHostAllowed(hostname(host))) {
+    return forbidden("Nexora only answers on localhost by default. Set OPENCREWBOT_ALLOWED_HOSTS to allow an explicit reverse-proxy host.");
   }
 
   // Browsers label every request with where it came from. Only same-origin

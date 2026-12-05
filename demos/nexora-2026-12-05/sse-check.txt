@@ -1,0 +1,2 @@
+GET /api/events -> HTTP 200, Content-Type: text/event-stream; charset=utf-8
+Checked at 2026-12-05T10:01:10.300Z

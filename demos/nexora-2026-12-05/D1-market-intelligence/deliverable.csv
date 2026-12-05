@@ -1,0 +1,5 @@
+id,plan_key,title,capability,agent_id,status,superseded,attempts,retries,needs_approval,started_at,completed_at,duration_ms,error
+3e98e337,t1,Research market evidence and sources,research,ermnjyc7,succeeded,false,1,0,false,2026-12-05T10:01:10.325Z,2026-12-05T10:01:10.850Z,525,
+998a05e9,t2,Develop positioning and campaign strategy,strategy,h6miiqob,succeeded,false,1,0,false,2026-12-05T10:01:10.852Z,2026-12-05T10:01:11.449Z,596,
+a1ed5d49,t3,"Verify claims, calculations and gaps",verification,tmtt7517,succeeded,false,1,0,false,2026-12-05T10:01:11.450Z,2026-12-05T10:01:12.127Z,677,
+8516d924,t4,Consolidate into final business deliverable,consolidation,yu9jor4e,succeeded,false,1,0,false,2026-12-05T10:01:12.128Z,2026-12-05T10:01:12.972Z,844,

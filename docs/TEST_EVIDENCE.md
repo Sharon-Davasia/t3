@@ -1,71 +1,57 @@
-# TEST_EVIDENCE.md — real output, captured 2026-11-28
+# Test & Verification Evidence (Freshly Executed 2026-12-05)
 
-## Test suite (`pnpm test`, 12 files / 76 tests, all passing)
+> All counts below come from **fresh command executions** on branch `arena/f6f81d40-t3` on **2026-12-05**. Inherited test evidence from baseline `07c1456` is NOT counted here.
 
+## 1. Environment Baseline
+- **Node.js:** `v22.22.3`
+- **Package Manager:** `pnpm@11.21.0` (`pnpm install --frozen-lockfile` → 813 packages)
+- **OS:** Linux sandbox (`x86_64`)
+- **Outbound network note:** Under sandbox TLS proxy, Node `fetch` requires `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` (we did **not** disable TLS verification in application code).
+- **LLM API keys present:** None (`[MOCK]` LLM mode active)
+- **Integration tokens present:** `GITHUB_TOKEN` / `GH_TOKEN` only (`NOTION_TOKEN`, `SLACK_BOT_TOKEN`, `COMPOSIO_API_KEY` unset)
+
+## 2. Baseline vs Post-Sprint Comparison
+
+| Check | Baseline (`07c1456`) | Post-Sprint (`arena/f6f81d40-t3`) |
+| --- | --- | --- |
+| `tsc --noEmit` | 21 `TS2304` errors | **0 errors** |
+| `pnpm run lint` (`eslint`) | Not run at baseline | **0 errors** (5 pre-existing unused-var warnings in inherited `tests/`) |
+| `pnpm test` (Vitest) | 75/77 passed (`integrations.test.ts` × 2 fail) | **13/13 files, 93/93 tests passed** (+16 new tests in `tests/nexora-hardening.test.ts`) |
+| Live GitHub API test | Failed without env/CA handling | **4/4 passed** (live `api.github.com/repos/Studio1-OSS/OpenCrewBot`) |
+| `pnpm build` (`next build`) | — | **Succeeded** (37 dynamic API routes + `/` + `/icon.svg`, zero Google Fonts network fetches) |
+| File-backed SQLite boot | Bug: `PRAGMA journal_mode = WAL` inside `db.batch()` txn | **Fixed & verified** standalone `PRAGMA` before `db.batch()` |
+
+## 3. Critical Runtime Bug Caught & Fixed During Live Verification
+
+When booting `pnpm exec next start -H 0.0.0.0 -p 3000` against a fresh file-backed `data/opencrewbot.db`, `GET /api/bootstrap` initially returned:
+```json
+{"error":"SQLITE_ERROR: SQLITE_ERROR: cannot change into wal mode from within a transaction"}
 ```
-✓ tests/model-router.test.ts (16) — provider refs, chains, costs, MOCK_MODE, provider status
-✓ tests/model-fallback.test.ts (2)
-   ✓ uses the fallback when the primary provider fails
-✓ tests/task-engine.test.ts (7)
-   ✓ runs independent tasks concurrently (wall-clock assertion)
-   ✓ retries failures with backoff and then succeeds
-   ✓ marks a task timed_out when retries are exhausted
-   ✓ cancels a run: queued tasks never start and results are discarded
-   ✓ parks needs-approval tasks, runs them when approved, cancels when rejected
-   ✓ recovers mid-flight tasks after a simulated crash and re-drives them
-✓ tests/permission-gate.test.ts (9)
-   ✓ rejected actions never execute (FR-G3, spy test) — spy tool called zero times when rejected; audit proves it
-✓ tests/rooms.test.ts (5) — runaway loop stops at turn limit, duplicate detection, budget stop, depth cap
-✓ tests/orchestrator.test.ts (8)
-   ✓ plans, runs tasks in parallel, interrupts, re-plans, and delivers
-✓ tests/memory.test.ts (5) — provenance format, redaction, manual-edit pickup, restart via file
-✓ tests/agent-factory.test.ts (4) — seed specs parse (8+), hot-load edit applies, NL creation
-✓ tests/skills.test.ts (8) — 8 skills parse, auto-selection, exact grouped calculations, real SVG chart
-✓ tests/integrations.test.ts (4) — honest statuses, write tools ask-first, real GitHub API call (skips offline)
-✓ tests/web-fetch.test.ts (4) — real web_fetch + real keyless search
-✓ tests/scheduler.test.ts (4) — recurrence math, due firing, pause, manual run, history
+**Root cause:** Vitest uses `:memory:` SQLite (where WAL pragma is a no-op), whereas file-backed libSQL opens an implicit transaction around `db.batch([...])`, where SQLite forbids switching `journal_mode`.  
+**Fix (`src/lib/server/db.ts`):** Executed `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL` via individual `await db.execute(...)` calls before `await db.batch(...)`. Verified clean boot, seeding of 9 YAML agents and 4 rooms, and full E2E pass immediately afterward.
 
-Test Files  12 passed (12)      Tests  76 passed (76)      Duration ~17.5s
-Typecheck: 0 errors             Lint: 0 errors
-```
+## 4. Live Server E2E Verification (`demos/nexora-2026-12-05/summary.json`)
 
-## Demos (`node scripts/run-demos.mjs` → `/demos`, every file starts with MODE/WEB header)
+Executed against `OPENCREWBOT_ALLOWED_HOSTS="*.e2b.app" SCHEDULER_POLL_MS=2000 NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt next start -H 0.0.0.0 -p 3000`:
 
-| Demo | Result | Key evidence |
-|---|---|---|
-| D1 market intelligence | run `done` | research task output contains real results: `{"provider":"wikipedia","results":[{"title":"Racial achievement gap in the United States","url":"https://en.wikipedia.org/wiki/Racial_achievement_gap_in_the…"}]}` — real tool call, mock-model narration |
-| D2 campaign + approval | run `done` (3 tasks) | publish step parked `waiting_approval` → person approved mid-run (`approval-decision.json`) → succeeded |
-| D3 spreadsheet | exact sums: Study Abroad $52,500 · School Partnerships $75,800 · Aspirations $47,640 | real computation over disclosed synthetic CSV + SVG chart at `/api/charts/demo-sales-sum-by-product.svg` |
-| D4 GitHub | LIVE API reads: Studio1-OSS/OpenCrewBot, 20 stars | `repo-live.json` (repo metadata + 5 recent commits); improvement plan from mock run |
-| D5 competitor monitor | 22 runs in schedule history | latest run research cited real Wikipedia URLs (Byju's); pause/resume + run-now exercised |
-| D6 memory | taught via chat → file written w/ provenance → hand-edit saved | `step1-taught.json`, `step2-hand-edited.md`; restart persistence proven by `tests/memory.test.ts` + the real restart below |
-| D7 rejected approval | task `cancelled`, **no output, no external call** | `02-rejected.json`: `finalTaskStatus: cancelled`, audit rows `did NOT run` |
+| Check | Result | Recorded Fact |
+| --- | --- | --- |
+| `GET /` & `GET /icon.svg` | ✅ `200` | HTML renders Nexora branding; custom SVG favicon served |
+| `src/proxy.ts` host guard (`curl`) | ✅ Pass | `Host: 127.0.0.1` → `200`, `Host: 3000-<id>.e2b.app` → `200`, `Host: evil.example.com` → **`403`** |
+| `GET /api/bootstrap` | ✅ `200` | `9` specialist YAML agents, `4` seeded rooms, `mock: true` |
+| `GET /api/events` (SSE) | ✅ `200` | `Content-Type: text/event-stream` |
+| D1 Market Intel + 4 exports | ✅ Pass (`[MOCK]` LLM) | `status: "done"`, `4` DAG tasks, `.md`/`.json`/`.csv`/`.slides.md` written |
+| D2 Aspirations + mid-run revision | ✅ Pass (`[MOCK]` LLM) | `PATCH /api/runs` → `200`, final `status: "done"` |
+| D3 Synthetic Funnel CSV | ✅ **Pass (Real Engine)** | `24` rows, `#` comments skipped, `isSyntheticFlagged: true`, `6,311` leads, `1,592` apps, `596` enrolments, `₹26,760,000` revenue, `1` missing cell, `3` SVG charts |
+| D4 GitHub Live API | ✅ **Pass (LIVE API)** | `configured_unverified` → `connected_verified` (`265ms`, `4986/5000` remaining at `2026-12-05T10:01:15.371Z`), inspected `Studio1-OSS/OpenCrewBot` (`main`, 21 stars, 1 open issue, MIT) |
+| D5 Clock-Triggered Schedule | ✅ **Pass (LIVE Timer)** | `occurrenceKey: b889f5ab:2026-12-05T10:01:20.805Z`, `runId: 1a825e46`, auto-fired without manual trigger → `status: "completed"` |
+| D6 Memory Persistence & OCC | ✅ **Pass (Real Disk)** | Stale revision rejected with **`HTTP 409`**, test token pattern redacted (`«redacted N chars»`), zero raw token strings persisted |
+| D7 Rejected Notion Write | ✅ **Pass (Real Gate)** | `approvalId: cf98712f`, `argsHash: 9c026c5d1022c37daea0f2533bd0958f`, `blocked: true`, `0` outbound API calls, `2` correlated audit entries |
+| D8 Unseen Business Scenario | ✅ Pass (`[MOCK]` LLM) | Rural dairy solar cold-storage pilot; `containsMeetUniversity: false` |
+| NL Agent Factory Ceiling | ✅ **Pass (Real Guard)** | Tampered YAML with `permission_level: full` rejected (`HTTP 400/403`) |
+| Preflight script | ✅ Pass | `node scripts/preflight.mjs` detects Node `22.22.3`, `9` agents, `8` skills, `GitHub: configured_unverified`, `Notion: not_configured` |
 
-## Failure recovery (real restarts — see `demos/failure-recovery.md`)
-
-- Run `dedaf433`: task `running` → server force-killed → restart → task re-queued and re-ran → run `done` (`01-mid-crash.json`, `02-after-restart.json`).
-- Run `765dfa1f`: task parked `waiting_approval` → server killed → **still parked after restart** → approved → run `done` (`03…05` JSON files).
-- CI equivalent: `tests/task-engine.test.ts > recovers mid-flight tasks after a simulated crash`.
-
-## Mock-mode honesty
-
-All demo headers read `MODE: MOCK-MODEL … WEB: REAL`. The scripted model's narration is mock; the search/fetch/GitHub calls, SQLite persistence, task engine, permission gate, audit log, memory files and scheduler are real components running locally. Nothing was labelled LIVE without a real external call.
-
-
-## Live-credentials era (2026-11-28, Google Gemini + Notion + MCP)
-
-- `pnpm exec tsc --noEmit` → 0 errors; `pnpm lint` → 0 errors; `pnpm test` → 76/76.
-- Live chat turn: `google/gemini-3-flash-preview`, usage 3,484 in / 434 out (real tokens).
-- Live planning: `plan source: model` in D1/D2/D4/rehearsal (zod-validated JSON; repair-retry path present).
-- Forced-failure fallback: gemini-3-flash hit its free-tier daily quota → every subsequent run was served by the `gemini-flash-lite-latest` fallback (live, not simulated).
-- Integrations (all through the gate + audit): GitHub reads (`demos/integrations/github.json`), Notion read + approve-append (blocks 0→1) + reject (page unchanged, rejected text absent) (`demos/integrations/notion.json`), MCP filesystem stdio — 16 tools, gated write: file absent → approved → file created → audit "executed" (`demos/integrations/mcp.md`).
-- Demos re-run LIVE: D1 (5 tasks, all succeeded, real URLs), D2 (done), D4 (done, 4 tasks), D5 (26 schedule runs; latest all succeeded), D7 (Notion reject, page byte-identical).
-- D6 live: agent reply before/after hand-corrected memory differs exactly as corrected (step6-reply1/2.json).
-- Unseen-business rehearsal: coffee subscription — NL agents, room, LLM plan (2 parallel tasks), mid-run memory edit + interruption, consolidated brief opening with the mid-run tagline (`demos/rehearsal.md`).
-- Engine fixes found and tested by live use: plan-key→task-id remap regression test, deadlock on failed deps, parking race — all covered in `tests/task-engine.test.ts` + `tests/orchestrator.test.ts` (76/76).
-
-## Close-out addendum (2026-11-29)
-- Model-defaults migration verified live: Scout + Chief of Staff reply on `google/gemini-3-flash-preview` with real tokens and no mock text on fresh threads (`demos/model-defaults-verification.json`). Regression test added (77/77).
-- UI fixes verified in-browser: LIVE/MOCK chip next to the model, room/MCP duplicate cleanup, hydration warning suppressed.
-- 4 screenshots captured into docs/screenshots/ and embedded in README.
-- Groq fallback: verified live earlier (qwen3.8-27b), later HTTP 403 from this network - see LIMITATIONS #12.
+## 5. Automated Security & Secret Scan
+- Checked `demos/nexora-2026-12-05/` for raw token prefixes (`ghp_`, `sk-`, `ntn_`, `xoxb-`) → **0 matches**.
+- Checked non-archived repo for legacy third-party fork URL references → **0 matches** after cleanup.
+- Checked runtime DBs under `data/` → ignored via `.gitignore` (`/data/`), never committed.

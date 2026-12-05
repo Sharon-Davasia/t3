@@ -33,10 +33,12 @@ async function safeAlter(db: Client, sql: string): Promise<void> {
 
 async function open(): Promise<Client> {
   const db = createClient({ url: APP_DB_URL });
+  // SQLite forbids changing journal_mode inside a transaction (which db.batch opens).
+  // Run connection pragmas individually outside any transaction first.
+  await db.execute("PRAGMA busy_timeout = 5000");
+  await db.execute("PRAGMA journal_mode = WAL");
   await db.batch(
     [
-      "PRAGMA journal_mode = WAL",
-      "PRAGMA busy_timeout = 5000",
       "CREATE TABLE IF NOT EXISTS bots (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
       `CREATE TABLE IF NOT EXISTS messages (

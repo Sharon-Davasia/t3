@@ -1,0 +1,352 @@
+{
+  "file": "meetuniversity-synthetic-funnel.csv",
+  "format": "csv",
+  "isSyntheticFlagged": true,
+  "comments": [
+    "SYNTHETIC DEMO DATASET — NOT REAL MEETUNIVERSITY DATA",
+    "Created 2026-12-05 for EDXSO Assignment 3 (Demo D3 deterministic analytics verification)",
+    "All counts, lead sources, ad spend, and INR revenues below are simulated values."
+  ],
+  "rows": 24,
+  "columns": [
+    "month",
+    "product_line",
+    "lead_source",
+    "city_tier",
+    "leads",
+    "counselling_booked",
+    "applications",
+    "enrolments",
+    "ad_spend_inr",
+    "revenue_inr"
+  ],
+  "numericColumns": [
+    "leads",
+    "counselling_booked",
+    "applications",
+    "enrolments",
+    "ad_spend_inr",
+    "revenue_inr"
+  ],
+  "validation": {
+    "missingByColumn": {
+      "applications": 1
+    },
+    "invalidNumericByColumn": {},
+    "malformedRows": 0
+  },
+  "overall": {
+    "sum(revenue_inr)": 26760000,
+    "count": 24,
+    "validRows": 24,
+    "sum(leads)": 6311,
+    "mean(leads)": 262.96,
+    "min(leads)": 0,
+    "max(leads)": 690,
+    "sum(counselling_booked)": 2928,
+    "mean(counselling_booked)": 122,
+    "min(counselling_booked)": 0,
+    "max(counselling_booked)": 225,
+    "sum(applications)": 1592,
+    "mean(applications)": 69.22,
+    "min(applications)": 0,
+    "max(applications)": 138,
+    "sum(enrolments)": 596,
+    "mean(enrolments)": 24.83,
+    "min(enrolments)": 0,
+    "max(enrolments)": 56,
+    "sum(ad_spend_inr)": 2012000,
+    "mean(ad_spend_inr)": 83833.33,
+    "min(ad_spend_inr)": 0,
+    "max(ad_spend_inr)": 215000,
+    "mean(revenue_inr)": 1115000,
+    "min(revenue_inr)": 0,
+    "max(revenue_inr)": 2420000
+  },
+  "grouped": [
+    {
+      "key": "Study Abroad",
+      "value": 14520000
+    },
+    {
+      "key": "Aspirations",
+      "value": 8400000
+    },
+    {
+      "key": "School Partnerships",
+      "value": 3840000
+    }
+  ],
+  "groupedDetailed": [
+    {
+      "key": "Study Abroad",
+      "value": 14520000,
+      "count": 9,
+      "sharePct": 54.26
+    },
+    {
+      "key": "Aspirations",
+      "value": 8400000,
+      "count": 10,
+      "sharePct": 31.39
+    },
+    {
+      "key": "School Partnerships",
+      "value": 3840000,
+      "count": 5,
+      "sharePct": 14.35
+    }
+  ],
+  "funnel": {
+    "columns": {
+      "leads": "leads",
+      "applications": "applications",
+      "enrolments": "enrolments",
+      "revenue": "revenue_inr"
+    },
+    "totals": {
+      "leads": 6311,
+      "applications": 1592,
+      "enrolments": 596,
+      "revenue": 26760000
+    },
+    "conversionRates": {
+      "leadToApplicationPct": 25.23,
+      "applicationToEnrolmentPct": 37.44,
+      "overallLeadToEnrolmentPct": 9.44
+    },
+    "unitEconomics": {
+      "revenuePerLead": 4240.22,
+      "revenuePerApplication": 16809.05,
+      "revenuePerEnrolment": 44899.33
+    },
+    "bottleneck": {
+      "stage": "leads → applications",
+      "dropOffCount": 4719,
+      "dropOffPct": 74.77
+    },
+    "chartUrl": "/api/charts/meetuniversity-synthetic-funnel-funnel.svg"
+  },
+  "segments": {
+    "product_line": [
+      {
+        "segment": "Study Abroad",
+        "rows": 9,
+        "leads": 2695,
+        "applications": 752,
+        "enrolments": 264,
+        "revenue": 14520000,
+        "revenueSharePct": 54.26,
+        "leadToAppPct": 27.9,
+        "appToEnrolPct": 35.11,
+        "overallConvPct": 9.8,
+        "revenuePerEnrolment": 55000
+      },
+      {
+        "segment": "Aspirations",
+        "rows": 10,
+        "leads": 3420,
+        "applications": 775,
+        "enrolments": 300,
+        "revenue": 8400000,
+        "revenueSharePct": 31.39,
+        "leadToAppPct": 22.66,
+        "appToEnrolPct": 38.71,
+        "overallConvPct": 8.77,
+        "revenuePerEnrolment": 28000
+      },
+      {
+        "segment": "School Partnerships",
+        "rows": 5,
+        "leads": 196,
+        "applications": 65,
+        "enrolments": 32,
+        "revenue": 3840000,
+        "revenueSharePct": 14.35,
+        "leadToAppPct": 33.16,
+        "appToEnrolPct": 49.23,
+        "overallConvPct": 16.33,
+        "revenuePerEnrolment": 120000
+      }
+    ],
+    "lead_source": [
+      {
+        "segment": "Meta Ads",
+        "rows": 6,
+        "leads": 3230,
+        "applications": 585,
+        "enrolments": 171,
+        "revenue": 7434000,
+        "revenueSharePct": 27.78,
+        "leadToAppPct": 18.11,
+        "appToEnrolPct": 29.23,
+        "overallConvPct": 5.29,
+        "revenuePerEnrolment": 43473.68
+      },
+      {
+        "segment": "School Fair",
+        "rows": 3,
+        "leads": 735,
+        "applications": 284,
+        "enrolments": 112,
+        "revenue": 6160000,
+        "revenueSharePct": 23.02,
+        "leadToAppPct": 38.64,
+        "appToEnrolPct": 39.44,
+        "overallConvPct": 15.24,
+        "revenuePerEnrolment": 55000
+      },
+      {
+        "segment": "School Workshop",
+        "rows": 3,
+        "leads": 1045,
+        "applications": 346,
+        "enrolments": 139,
+        "revenue": 3892000,
+        "revenueSharePct": 14.54,
+        "leadToAppPct": 33.11,
+        "appToEnrolPct": 40.17,
+        "overallConvPct": 13.3,
+        "revenuePerEnrolment": 28000
+      },
+      {
+        "segment": "Organic Search",
+        "rows": 4,
+        "leads": 750,
+        "applications": 156,
+        "enrolments": 66,
+        "revenue": 3306000,
+        "revenueSharePct": 12.35,
+        "leadToAppPct": 20.8,
+        "appToEnrolPct": 42.31,
+        "overallConvPct": 8.8,
+        "revenuePerEnrolment": 50090.91
+      },
+      {
+        "segment": "Outbound B2B",
+        "rows": 3,
+        "leads": 168,
+        "applications": 53,
+        "enrolments": 25,
+        "revenue": 3000000,
+        "revenueSharePct": 11.21,
+        "leadToAppPct": 31.55,
+        "appToEnrolPct": 47.17,
+        "overallConvPct": 14.88,
+        "revenuePerEnrolment": 120000
+      },
+      {
+        "segment": "Referral",
+        "rows": 4,
+        "leads": 383,
+        "applications": 168,
+        "enrolments": 83,
+        "revenue": 2968000,
+        "revenueSharePct": 11.09,
+        "leadToAppPct": 43.86,
+        "appToEnrolPct": 49.4,
+        "overallConvPct": 21.67,
+        "revenuePerEnrolment": 35759.04
+      },
+      {
+        "segment": "Conference",
+        "rows": 1,
+        "leads": 0,
+        "applications": 0,
+        "enrolments": 0,
+        "revenue": 0,
+        "revenueSharePct": 0,
+        "leadToAppPct": null,
+        "appToEnrolPct": null,
+        "overallConvPct": null,
+        "revenuePerEnrolment": null
+      }
+    ],
+    "city_tier": [
+      {
+        "segment": "Tier 1",
+        "rows": 14,
+        "leads": 4348,
+        "applications": 1037,
+        "enrolments": 366,
+        "revenue": 16562000,
+        "revenueSharePct": 61.89,
+        "leadToAppPct": 23.85,
+        "appToEnrolPct": 35.29,
+        "overallConvPct": 8.42,
+        "revenuePerEnrolment": 45251.37
+      },
+      {
+        "segment": "Tier 2",
+        "rows": 10,
+        "leads": 1963,
+        "applications": 555,
+        "enrolments": 230,
+        "revenue": 10198000,
+        "revenueSharePct": 38.11,
+        "leadToAppPct": 28.27,
+        "appToEnrolPct": 41.44,
+        "overallConvPct": 11.72,
+        "revenuePerEnrolment": 44339.13
+      }
+    ]
+  },
+  "timeSeries": {
+    "column": "month",
+    "metric": "revenue_inr",
+    "points": [
+      {
+        "period": "2026-01",
+        "rows": 8,
+        "value": 6947000,
+        "delta": null,
+        "deltaPct": null,
+        "leads": 1788,
+        "enrolments": 158
+      },
+      {
+        "period": "2026-02",
+        "rows": 7,
+        "value": 8377000,
+        "delta": 1430000,
+        "deltaPct": 20.58,
+        "leads": 2019,
+        "enrolments": 189
+      },
+      {
+        "period": "2026-03",
+        "rows": 9,
+        "value": 11436000,
+        "delta": 3059000,
+        "deltaPct": 36.52,
+        "leads": 2504,
+        "enrolments": 249
+      }
+    ],
+    "chartUrl": "/api/charts/meetuniversity-synthetic-funnel-trend-by-month.svg"
+  },
+  "chartPath": "/home/user/t3/data/charts/meetuniversity-synthetic-funnel-sum-by-product_line.svg",
+  "chartUrl": "/api/charts/meetuniversity-synthetic-funnel-sum-by-product_line.svg",
+  "charts": [
+    {
+      "title": "sum(revenue_inr) by product_line",
+      "kind": "bar",
+      "url": "/api/charts/meetuniversity-synthetic-funnel-sum-by-product_line.svg"
+    },
+    {
+      "title": "Conversion Funnel — meetuniversity-synthetic-funnel.csv",
+      "kind": "funnel",
+      "url": "/api/charts/meetuniversity-synthetic-funnel-funnel.svg"
+    },
+    {
+      "title": "revenue_inr Trend by month",
+      "kind": "line",
+      "url": "/api/charts/meetuniversity-synthetic-funnel-trend-by-month.svg"
+    }
+  ],
+  "markdownTable": "| product_line | sum(revenue_inr) | Rows | Share (%) |\n| --- | ---: | ---: | ---: |\n| Study Abroad | 14,520,000 | 9 | 54.26% |\n| Aspirations | 8,400,000 | 10 | 31.39% |\n| School Partnerships | 3,840,000 | 5 | 14.35% |",
+  "tableCsv": "product_line,sum(revenue_inr),rows,share_pct\nStudy Abroad,14520000,9,54.26\nAspirations,8400000,10,31.39\nSchool Partnerships,3840000,5,14.35",
+  "notes": [
+    "Dataset is explicitly flagged as SYNTHETIC / SAMPLE data (not real private business performance)."
+  ]
+}

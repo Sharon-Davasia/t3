@@ -1,0 +1,70 @@
+{
+  "note": "External write parked in unified Approval Centre with SHA-256 argsHash and rejected before any HTTP call to api.notion.com (0 mutations).",
+  "pendingRecord": {
+    "id": "cf98712f",
+    "botName": "Operations",
+    "tool": "notion_append_block",
+    "preview": "notion_append_block — pageId: disposable-demo-page-d7, text: Unapproved draft note — MUST BE REJECTED with 0 remote mutations.",
+    "argsPreview": "{\"pageId\":\"disposable-demo-page-d7\",\"text\":\"Unapproved draft note — MUST BE REJECTED with 0 remote mutations.\"}",
+    "argsHash": "9c026c5d1022c37daea0f2533bd0958f",
+    "destination": "notion:disposable-demo-page-d7",
+    "consequences": "Appends a persistent content block to an external Notion page",
+    "sensitivity": "high",
+    "level": "ask_first",
+    "status": "pending",
+    "requestedAt": "2026-12-05T10:01:27.068Z",
+    "expiresAt": "2026-12-05T10:01:37.068Z"
+  },
+  "rejectDecision": {
+    "approval": {
+      "id": "cf98712f",
+      "botName": "Operations",
+      "tool": "notion_append_block",
+      "preview": "notion_append_block — pageId: disposable-demo-page-d7, text: Unapproved draft note — MUST BE REJECTED with 0 remote mutations.",
+      "argsPreview": "{\"pageId\":\"disposable-demo-page-d7\",\"text\":\"Unapproved draft note — MUST BE REJECTED with 0 remote mutations.\"}",
+      "argsHash": "9c026c5d1022c37daea0f2533bd0958f",
+      "destination": "notion:disposable-demo-page-d7",
+      "consequences": "Appends a persistent content block to an external Notion page",
+      "sensitivity": "high",
+      "level": "ask_first",
+      "status": "rejected",
+      "requestedAt": "2026-12-05T10:01:27.068Z",
+      "expiresAt": "2026-12-05T10:01:37.068Z",
+      "decidedAt": "2026-12-05T10:01:27.426Z",
+      "decidedBy": "evaluator",
+      "reason": "D7 verification: external workspace write rejected before dispatch."
+    }
+  },
+  "apiResponse": {
+    "action": "append",
+    "blocked": true,
+    "reason": "rejected by evaluator: D7 verification: external workspace write rejected before dispatch.",
+    "approvalId": "cf98712f"
+  },
+  "matchingAuditEntries": [
+    {
+      "at": "2026-12-05T10:01:27.427Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block — pageId: disposable-demo-page-d7, text: Unapproved draft note — MUST BE REJECTED with 0 remote mutations.",
+      "argsPreview": "{\"pageId\":\"disposable-demo-page-d7\",\"text\":\"Unapproved draft note — MUST BE REJECTED with 0 remote mutations.\"}",
+      "argsHash": "9c026c5d1022c37daea0f2533bd0958f",
+      "approvalId": "cf98712f",
+      "decision": "rejected",
+      "decidedBy": "evaluator",
+      "result": "rejected — the action did NOT run"
+    },
+    {
+      "at": "2026-12-05T10:01:27.069Z",
+      "actor": "Operations",
+      "action": "notion_append_block",
+      "target": "notion_append_block — pageId: disposable-demo-page-d7, text: Unapproved draft note — MUST BE REJECTED with 0 remote mutations.",
+      "argsPreview": "{\"pageId\":\"disposable-demo-page-d7\",\"text\":\"Unapproved draft note — MUST BE REJECTED with 0 remote mutations.\"}",
+      "argsHash": "9c026c5d1022c37daea0f2533bd0958f",
+      "approvalId": "cf98712f",
+      "decision": "asked",
+      "decidedBy": "gate",
+      "result": "waiting for human approval"
+    }
+  ]
+}

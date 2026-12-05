@@ -41,7 +41,7 @@ console.log(
 
 const integrations = [
   ["GitHub", has("GITHUB_TOKEN") || has("GH_TOKEN")],
-  ["Notion", has("NOTION_API_KEY")],
+  ["Notion", has("NOTION_TOKEN") || has("NOTION_API_KEY")],
   ["Slack", has("SLACK_BOT_TOKEN")],
   ["Composio", has("COMPOSIO_API_KEY")],
   ["Tavily (optional search)", has("TAVILY_API_KEY")],

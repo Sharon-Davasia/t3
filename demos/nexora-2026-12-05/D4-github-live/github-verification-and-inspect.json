@@ -1,0 +1,136 @@
+{
+  "note": "LIVE read-only GitHub API proof via NODE_EXTRA_CA_CERTS against https://api.github.com (no repository mutations).",
+  "beforeVerifyState": "configured_unverified",
+  "verifyResult": {
+    "id": "github",
+    "label": "GitHub",
+    "status": "LIVE",
+    "verificationState": "connected_verified",
+    "codeImplemented": true,
+    "envKeys": [
+      "GITHUB_TOKEN"
+    ],
+    "abilities": [
+      "Inspect repository metadata & branch structure",
+      "List repository files and read source files",
+      "Retrieve open/closed issues",
+      "Create an issue (approval-gated)"
+    ],
+    "lastCheckedAt": "2026-12-05T10:01:15.371Z",
+    "lastVerifiedAt": "2026-12-05T10:01:15.371Z",
+    "detail": "Verified via /rate_limit (4986/5000 core requests remaining).",
+    "latencyMs": 265
+  },
+  "inspectHttpStatus": 200,
+  "inspectDataKeys": [
+    "fullName",
+    "description",
+    "defaultBranch",
+    "language",
+    "stars",
+    "openIssues",
+    "license",
+    "isFork",
+    "accessedAt",
+    "issues",
+    "files"
+  ],
+  "inspectSummary": {
+    "fullName": "Studio1-OSS/OpenCrewBot",
+    "description": "An open-source alternative to Grok Bot, on open models: your own team of AI bots in one chat app, powered by Nebius Token Factory and Mastra.",
+    "defaultBranch": "main",
+    "language": "TypeScript",
+    "stars": 21,
+    "openIssues": 1,
+    "license": "MIT",
+    "isFork": false,
+    "accessedAt": "2026-12-05T10:01:15.995Z",
+    "issues": [],
+    "files": [
+      {
+        "name": ".env.example",
+        "path": ".env.example",
+        "type": "file",
+        "size": 1021
+      },
+      {
+        "name": ".gitignore",
+        "path": ".gitignore",
+        "type": "file",
+        "size": 584
+      },
+      {
+        "name": "AGENTS.md",
+        "path": "AGENTS.md",
+        "type": "file",
+        "size": 679
+      },
+      {
+        "name": "LICENSE",
+        "path": "LICENSE",
+        "type": "file",
+        "size": 1066
+      },
+      {
+        "name": "README.md",
+        "path": "README.md",
+        "type": "file",
+        "size": 13843
+      },
+      {
+        "name": "docs",
+        "path": "docs",
+        "type": "dir",
+        "size": 0
+      },
+      {
+        "name": "eslint.config.mjs",
+        "path": "eslint.config.mjs",
+        "type": "file",
+        "size": 465
+      },
+      {
+        "name": "next.config.ts",
+        "path": "next.config.ts",
+        "type": "file",
+        "size": 812
+      },
+      {
+        "name": "package.json",
+        "path": "package.json",
+        "type": "file",
+        "size": 1140
+      },
+      {
+        "name": "pnpm-lock.yaml",
+        "path": "pnpm-lock.yaml",
+        "type": "file",
+        "size": 275856
+      },
+      {
+        "name": "pnpm-workspace.yaml",
+        "path": "pnpm-workspace.yaml",
+        "type": "file",
+        "size": 114
+      },
+      {
+        "name": "public",
+        "path": "public",
+        "type": "dir",
+        "size": 0
+      },
+      {
+        "name": "src",
+        "path": "src",
+        "type": "dir",
+        "size": 0
+      },
+      {
+        "name": "tsconfig.json",
+        "path": "tsconfig.json",
+        "type": "file",
+        "size": 670
+      }
+    ]
+  }
+}

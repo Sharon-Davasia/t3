@@ -1,0 +1,9 @@
+{
+  "savedRev1": "7c5156d49388a5af",
+  "staleOverwriteHttpStatus": 409,
+  "staleOverwriteError": "This memory file was modified by another edit or agent turn. Reload the latest version before saving.",
+  "savedRev2": "d91d92db70767668",
+  "secretRedactedInSavedContent": true,
+  "savedContentPreview": "# User preferences\n\n- remembered: Always report currency in Indian Rupees (INR / ₹) with lakhs/crores notation.\n- remembered: Structure executive summaries in exactly 5 numbered sections.\n- remembered: Test token redaction «redacted 40 chars».\n",
+  "agentReplyApplyingFreshMemory": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Summarize how you will format my next executive brief.\"\n\n**Active memory applied (loaded from Markdown):**\n- Always report currency in Indian Rupees (INR / ₹) with lakhs/crores notation.\n- Structure executive summaries in exactly 5 numbered sections.\n- Test token redaction «redacted 40 chars».\n- 4 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 0 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 2 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*"
+}

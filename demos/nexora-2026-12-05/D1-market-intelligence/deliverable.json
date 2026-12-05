@@ -1,0 +1,332 @@
+{
+  "run": {
+    "id": "a27f4f19",
+    "title": "Produce a MeetUniversity market intelligence brief covering study-abroad and student couns",
+    "instruction": "Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.",
+    "status": "done",
+    "planningMode": "heuristic",
+    "executionMode": "mock",
+    "plannerFallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true).",
+    "plan": {
+      "objective": "Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.",
+      "required_capabilities": [
+        "research",
+        "strategy",
+        "verification",
+        "consolidation"
+      ],
+      "missing_specialists": [],
+      "memory_consulted": [],
+      "expected_deliverable_format": "Executive summary, evidence-backed analysis, comparison table, strategic opportunities & sources",
+      "verification_requirements": [
+        "Cite source URLs and access dates for public-web claims",
+        "Mark unavailable or unpublished pricing honestly as unknown",
+        "Separate verified tool outputs from interpretation and assumptions"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Research market evidence and sources",
+          "capability": "research",
+          "agent": "Market Researcher",
+          "depends_on": [],
+          "needs_approval": false,
+          "tools_required": [
+            "web_search",
+            "web_fetch"
+          ],
+          "skills_required": [
+            "market-research"
+          ],
+          "expected_output": "Evidence-backed findings with verified URLs, access dates, and explicit unknowns",
+          "input": "Gather public evidence for: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Search for \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling com\". Separate verified findings from interpretation, cite URLs with access dates, and mark unavailable figures or pricing as unknown."
+        },
+        {
+          "id": "t2",
+          "title": "Develop positioning and campaign strategy",
+          "capability": "strategy",
+          "agent": "Marketing Strategist",
+          "depends_on": [
+            "t1"
+          ],
+          "needs_approval": false,
+          "tools_required": [
+            "web_search"
+          ],
+          "skills_required": [
+            "market-research",
+            "presentation-creation"
+          ],
+          "expected_output": "Audience motivations, positioning statement, 3 concepts, and channel plan",
+          "input": "Develop strategy and concepts based on upstream findings for: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Keep messaging responsible, grounded in audience concerns, and supported by clear success metrics."
+        },
+        {
+          "id": "t3",
+          "title": "Verify claims, calculations and gaps",
+          "capability": "verification",
+          "agent": "Verifier",
+          "depends_on": [
+            "t1",
+            "t2"
+          ],
+          "needs_approval": false,
+          "expected_output": "Claim-by-claim verdict (supported / unsupported / unverified) and key gaps",
+          "input": "Critically review the upstream outputs for \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Check every quantitative figure, competitor claim, and pricing reference. Flag unsupported statements, missing sources, or synthetic-data caveats."
+        },
+        {
+          "id": "t4",
+          "title": "Consolidate into final business deliverable",
+          "capability": "consolidation",
+          "agent": "Chief of Staff",
+          "depends_on": [
+            "t1",
+            "t2",
+            "t3"
+          ],
+          "needs_approval": false,
+          "expected_output": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+          "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items."
+        }
+      ],
+      "source": "heuristic",
+      "fallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true)."
+    },
+    "missingSpecialists": [],
+    "routingWarnings": [],
+    "createdAt": "2026-12-05T10:01:10.315Z",
+    "deliverableKind": "complete",
+    "concurrencyEvidence": {
+      "maxConcurrent": 1,
+      "overlaps": [],
+      "verified": false
+    },
+    "completedAt": "2026-12-05T10:01:12.974Z",
+    "deliverable": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Synthesise ONLY the verified completed task outputs above into ONE cohesive deliverable: executive summary first, structured substance and tables, recommendations, source URLs, and explicit disclosure of unknowns or inco\"\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*\n\n---\n## Execution Integrity & Coverage Summary\n- **Planning mode:** `heuristic` (Mock mode active (no live LLM provider configured or MOCK_MODE=true).)\n- **Execution mode:** `mock`\n- **Outcome classification:** `complete` (4/4 active tasks succeeded)\n- **Parallel concurrency evidence:** peak 1 concurrent task(s) (sequential execution)"
+  },
+  "tasks": [
+    {
+      "id": "3e98e337",
+      "runId": "a27f4f19",
+      "planKey": "t1",
+      "title": "Research market evidence and sources",
+      "capability": "research",
+      "agentId": "ermnjyc7",
+      "dependsOn": [],
+      "status": "succeeded",
+      "input": "Gather public evidence for: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Search for \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling com\". Separate verified findings from interpretation, cite URLs with access dates, and mark unavailable figures or pricing as unknown.",
+      "retries": 0,
+      "attemptCount": 1,
+      "maxRetries": 2,
+      "timeoutMs": 600000,
+      "needsApproval": false,
+      "skillsRequired": [
+        "market-research"
+      ],
+      "toolsRequired": [
+        "web_search",
+        "web_fetch"
+      ],
+      "expectedOutput": "Evidence-backed findings with verified URLs, access dates, and explicit unknowns",
+      "revision": 0,
+      "createdAt": "2026-12-05T10:01:10.316Z",
+      "updatedAt": "2026-12-05T10:01:10.851Z",
+      "history": [
+        {
+          "at": "2026-12-05T10:01:10.316Z",
+          "type": "created",
+          "detail": "research → agent ermnjyc7"
+        },
+        {
+          "at": "2026-12-05T10:01:10.325Z",
+          "type": "started",
+          "detail": "attempt 1 (edb21ce7-7)",
+          "attemptId": "edb21ce7-7"
+        },
+        {
+          "at": "2026-12-05T10:01:10.327Z",
+          "type": "checkpoint",
+          "detail": "running turn with Market Researcher",
+          "attemptId": "edb21ce7-7"
+        },
+        {
+          "at": "2026-12-05T10:01:10.850Z",
+          "type": "succeeded",
+          "detail": "attempt edb21ce7-7 (525ms)",
+          "attemptId": "edb21ce7-7"
+        }
+      ],
+      "startedAt": "2026-12-05T10:01:10.325Z",
+      "checkpoint": "completed",
+      "output": "**[MOCK]** Tool completed and returned:\n\n`{\"provider\":\"unavailable\",\"accessedAt\":\"2026-12-05T10:01:10.517Z\",\"results\":[],\"insufficientEvidence\":true,\"error\":\"duckduckgo: fetch failed; wikipedia: fetch failed\"}`\n\n*(Scripted mock model — the underlying tool actually executed.)*",
+      "completedAt": "2026-12-05T10:01:10.850Z",
+      "durationMs": 525
+    },
+    {
+      "id": "998a05e9",
+      "runId": "a27f4f19",
+      "planKey": "t2",
+      "title": "Develop positioning and campaign strategy",
+      "capability": "strategy",
+      "agentId": "h6miiqob",
+      "dependsOn": [
+        "3e98e337"
+      ],
+      "status": "succeeded",
+      "input": "Develop strategy and concepts based on upstream findings for: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Keep messaging responsible, grounded in audience concerns, and supported by clear success metrics.",
+      "retries": 0,
+      "attemptCount": 1,
+      "maxRetries": 2,
+      "timeoutMs": 600000,
+      "needsApproval": false,
+      "skillsRequired": [
+        "market-research",
+        "presentation-creation"
+      ],
+      "toolsRequired": [
+        "web_search"
+      ],
+      "expectedOutput": "Audience motivations, positioning statement, 3 concepts, and channel plan",
+      "revision": 0,
+      "createdAt": "2026-12-05T10:01:10.316Z",
+      "updatedAt": "2026-12-05T10:01:11.449Z",
+      "history": [
+        {
+          "at": "2026-12-05T10:01:10.316Z",
+          "type": "created",
+          "detail": "strategy → agent h6miiqob"
+        },
+        {
+          "at": "2026-12-05T10:01:10.852Z",
+          "type": "started",
+          "detail": "attempt 1 (52613278-b)",
+          "attemptId": "52613278-b"
+        },
+        {
+          "at": "2026-12-05T10:01:10.853Z",
+          "type": "checkpoint",
+          "detail": "running turn with Marketing Strategist",
+          "attemptId": "52613278-b"
+        },
+        {
+          "at": "2026-12-05T10:01:11.449Z",
+          "type": "succeeded",
+          "detail": "attempt 52613278-b (596ms)",
+          "attemptId": "52613278-b"
+        }
+      ],
+      "startedAt": "2026-12-05T10:01:10.852Z",
+      "checkpoint": "completed",
+      "output": "**[MOCK]** **Marketing Strategist** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"*(Scripted mock model — the underlying tool actually executed.)*\"\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*",
+      "completedAt": "2026-12-05T10:01:11.449Z",
+      "durationMs": 596
+    },
+    {
+      "id": "a1ed5d49",
+      "runId": "a27f4f19",
+      "planKey": "t3",
+      "title": "Verify claims, calculations and gaps",
+      "capability": "verification",
+      "agentId": "tmtt7517",
+      "dependsOn": [
+        "3e98e337",
+        "998a05e9"
+      ],
+      "status": "succeeded",
+      "input": "Critically review the upstream outputs for \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Check every quantitative figure, competitor claim, and pricing reference. Flag unsupported statements, missing sources, or synthetic-data caveats.",
+      "retries": 0,
+      "attemptCount": 1,
+      "maxRetries": 2,
+      "timeoutMs": 600000,
+      "needsApproval": false,
+      "expectedOutput": "Claim-by-claim verdict (supported / unsupported / unverified) and key gaps",
+      "revision": 0,
+      "createdAt": "2026-12-05T10:01:10.316Z",
+      "updatedAt": "2026-12-05T10:01:12.127Z",
+      "history": [
+        {
+          "at": "2026-12-05T10:01:10.316Z",
+          "type": "created",
+          "detail": "verification → agent tmtt7517"
+        },
+        {
+          "at": "2026-12-05T10:01:11.450Z",
+          "type": "started",
+          "detail": "attempt 1 (6656381c-f)",
+          "attemptId": "6656381c-f"
+        },
+        {
+          "at": "2026-12-05T10:01:11.451Z",
+          "type": "checkpoint",
+          "detail": "running turn with Verifier",
+          "attemptId": "6656381c-f"
+        },
+        {
+          "at": "2026-12-05T10:01:12.127Z",
+          "type": "succeeded",
+          "detail": "attempt 6656381c-f (677ms)",
+          "attemptId": "6656381c-f"
+        }
+      ],
+      "startedAt": "2026-12-05T10:01:11.450Z",
+      "checkpoint": "completed",
+      "output": "**[MOCK]** **Verifier** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*\"\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*",
+      "completedAt": "2026-12-05T10:01:12.127Z",
+      "durationMs": 677
+    },
+    {
+      "id": "8516d924",
+      "runId": "a27f4f19",
+      "planKey": "t4",
+      "title": "Consolidate into final business deliverable",
+      "capability": "consolidation",
+      "agentId": "yu9jor4e",
+      "dependsOn": [
+        "3e98e337",
+        "998a05e9",
+        "a1ed5d49"
+      ],
+      "status": "succeeded",
+      "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Produce a MeetUniversity market intelligence brief covering study-abroad and student counselling competitors in India, publicly available pricing (mark unknown if unavailable), and positioning with dated sources.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items.",
+      "retries": 0,
+      "attemptCount": 1,
+      "maxRetries": 2,
+      "timeoutMs": 600000,
+      "needsApproval": false,
+      "expectedOutput": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+      "revision": 0,
+      "createdAt": "2026-12-05T10:01:10.316Z",
+      "updatedAt": "2026-12-05T10:01:12.972Z",
+      "history": [
+        {
+          "at": "2026-12-05T10:01:10.316Z",
+          "type": "created",
+          "detail": "consolidation → agent yu9jor4e"
+        },
+        {
+          "at": "2026-12-05T10:01:12.128Z",
+          "type": "started",
+          "detail": "attempt 1 (cb63033c-5)",
+          "attemptId": "cb63033c-5"
+        },
+        {
+          "at": "2026-12-05T10:01:12.130Z",
+          "type": "checkpoint",
+          "detail": "running turn with Chief of Staff",
+          "attemptId": "cb63033c-5"
+        },
+        {
+          "at": "2026-12-05T10:01:12.972Z",
+          "type": "succeeded",
+          "detail": "attempt cb63033c-5 (844ms)",
+          "attemptId": "cb63033c-5"
+        }
+      ],
+      "startedAt": "2026-12-05T10:01:12.128Z",
+      "checkpoint": "completed",
+      "output": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Synthesise ONLY the verified completed task outputs above into ONE cohesive deliverable: executive summary first, structured substance and tables, recommendations, source URLs, and explicit disclosure of unknowns or inco\"\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*",
+      "completedAt": "2026-12-05T10:01:12.972Z",
+      "durationMs": 844
+    }
+  ],
+  "exportedAt": "2026-12-05T10:01:13.188Z"
+}

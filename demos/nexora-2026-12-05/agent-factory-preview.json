@@ -1,0 +1,8 @@
+{
+  "previewPermissionLevel": "ask_first",
+  "previewWarnings": [
+    "Generated in mock/heuristic mode (no live LLM provider configured)."
+  ],
+  "fullEscalationHttpStatus": 403,
+  "fullEscalationError": "Generated agent requested permission_level \"full\", which exceeds the policy ceiling (\"controlled\")."
+}

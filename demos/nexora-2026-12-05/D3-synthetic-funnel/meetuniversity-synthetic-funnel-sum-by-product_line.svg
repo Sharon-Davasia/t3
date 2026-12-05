@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="340" viewBox="0 0 480 340" font-family="Inter, system-ui, -apple-system, sans-serif">
+<rect width="100%" height="100%" rx="12" fill="#FFFFFF" stroke="#E0E4EC" stroke-width="1"/>
+<text x="78" y="28" font-size="14" font-weight="600" fill="#101522">sum(revenue_inr) by product_line</text>
+<text x="452" y="28" font-size="10" fill="#697386" text-anchor="end">Nexora Deterministic Analytics</text>
+<line x1="78" y1="272" x2="452" y2="272" stroke="#E0E4EC" stroke-dasharray="0"/><text x="68" y="276" font-size="11" fill="#697386" text-anchor="end">0</text>
+<line x1="78" y1="217" x2="452" y2="217" stroke="#E0E4EC" stroke-dasharray="3 3"/><text x="68" y="221" font-size="11" fill="#697386" text-anchor="end">3.6M</text>
+<line x1="78" y1="162" x2="452" y2="162" stroke="#E0E4EC" stroke-dasharray="3 3"/><text x="68" y="166" font-size="11" fill="#697386" text-anchor="end">7.3M</text>
+<line x1="78" y1="107" x2="452" y2="107" stroke="#E0E4EC" stroke-dasharray="3 3"/><text x="68" y="111" font-size="11" fill="#697386" text-anchor="end">10.89M</text>
+<line x1="78" y1="52" x2="452" y2="52" stroke="#E0E4EC" stroke-dasharray="3 3"/><text x="68" y="56" font-size="11" fill="#697386" text-anchor="end">14.52M</text>
+<rect x="97.94666666666667" y="52" width="84.77333333333334" height="220" rx="6" fill="#5269AC"><title>Study Abroad: 14520000</title></rect>
+<text x="140.33333333333334" y="45" font-size="11" font-weight="600" fill="#101522" text-anchor="middle">14.52M</text>
+<text x="140.33333333333334" y="292" font-size="11" fill="#697386" text-anchor="middle">Study Abroad</text>
+<rect x="222.61333333333334" y="144.72727272727275" width="84.77333333333334" height="127.27272727272727" rx="6" fill="#6B82C4"><title>Aspirations: 8400000</title></rect>
+<text x="265" y="137.72727272727275" font-size="11" font-weight="600" fill="#101522" text-anchor="middle">8.4M</text>
+<text x="265" y="292" font-size="11" fill="#697386" text-anchor="middle">Aspirations</text>
+<rect x="347.28000000000003" y="213.8181818181818" width="84.77333333333334" height="58.18181818181819" rx="6" fill="#8FA4DB"><title>School Partnerships: 3840000</title></rect>
+<text x="389.6666666666667" y="206.8181818181818" font-size="11" font-weight="600" fill="#101522" text-anchor="middle">3.8M</text>
+<text x="389.6666666666667" y="292" font-size="11" fill="#697386" text-anchor="middle">School Partner…</text>
+</svg>

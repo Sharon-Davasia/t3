@@ -1,0 +1,28 @@
+# SYNTHETIC DEMO DATASET — NOT REAL MEETUNIVERSITY DATA
+# Created 2026-12-05 for EDXSO Assignment 3 (Demo D3 deterministic analytics verification)
+# All counts, lead sources, ad spend, and INR revenues below are simulated values.
+month,product_line,lead_source,city_tier,leads,counselling_booked,applications,enrolments,ad_spend_inr,revenue_inr
+2026-01,Study Abroad,Meta Ads,Tier 1,420,168,92,28,185000,1540000
+2026-01,Study Abroad,School Fair,Tier 1,210,126,78,31,110000,1705000
+2026-01,Study Abroad,Organic Search,Tier 2,165,79,41,14,22000,770000
+2026-01,Aspirations,Meta Ads,Tier 1,540,189,84,22,140000,616000
+2026-01,Aspirations,School Workshop,Tier 2,310,164,96,38,75000,1064000
+2026-01,Aspirations,Referral,Tier 1,95,62,40,19,12000,532000
+2026-01,School Partnerships,Outbound B2B,Tier 2,48,26,14,6,64000,720000
+2026-01,School Partnerships,Conference,Tier 1,0,0,0,0,0,0
+2026-02,Study Abroad,Meta Ads,Tier 1,460,184,101,32,198000,1760000
+2026-02,Study Abroad,School Fair,Tier 1,245,152,94,37,118000,2035000
+2026-02,Study Abroad,Organic Search,Tier 2,190,95,52,18,24000,990000
+2026-02,Aspirations,Meta Ads,Tier 1,610,201,91,24,158000,672000
+2026-02,Aspirations,School Workshop,Tier 2,340,187,112,45,82000,1260000
+2026-02,Aspirations,Referral,Tier 1,118,78,51,25,14000,700000
+2026-02,School Partnerships,Outbound B2B,Tier 2,56,31,17,8,68000,960000
+2026-03,Study Abroad,Meta Ads,Tier 1,510,214,119,38,215000,2090000
+2026-03,Study Abroad,School Fair,Tier 1,280,179,112,44,126000,2420000
+2026-03,Study Abroad,Organic Search,Tier 2,215,112,63,22,26000,1210000
+2026-03,Aspirations,Meta Ads,Tier 1,690,221,98,27,172000,756000
+2026-03,Aspirations,School Workshop,Tier 2,395,225,138,56,88000,1568000
+2026-03,Aspirations,Referral,Tier 1,142,96,65,32,16000,896000
+2026-03,School Partnerships,Outbound B2B,Tier 2,64,38,22,11,72000,1320000
+2026-03,School Partnerships,Referral,Tier 1,28,19,12,7,8000,840000
+2026-03,Aspirations,Organic Search,Tier 2,180,82,,12,19000,336000

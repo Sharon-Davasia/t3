@@ -1,0 +1,15 @@
+{
+  "checkedAt": "2026-12-05T10:01:10.280Z",
+  "homeStatus": 200,
+  "homeContainsNexora": true,
+  "iconStatus": 200,
+  "unallowlistedHostStatus": 403,
+  "allowlistedPreviewHostStatus": 200,
+  "previewHostTested": "3000-i7no9ujxpied5k831hfgt.e2b.app",
+  "curlHostGuardCheck": {
+    "localhostStatus": 200,
+    "allowlistedPreviewHostStatus": 200,
+    "unallowlistedEvilHostStatus": 403,
+    "note": "Node undici fetch strips custom Host headers per Fetch spec; verified directly with curl -H 'Host: ...'."
+  }
+}

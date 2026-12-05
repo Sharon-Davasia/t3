@@ -1,0 +1,50 @@
+{
+  "note": "REAL clock-triggered recurring schedule using SCHEDULER_POLL_MS=2000 and 0.08 min (~4.8s) interval (no manual trigger).",
+  "created": {
+    "id": "b889f5ab",
+    "name": "Competitor Monitor (Timed Demo)",
+    "instruction": "Check competitor launches and public pricing updates; produce a concise dated delta note.",
+    "recurrence": {
+      "kind": "interval",
+      "everyMinutes": 0.08
+    },
+    "enabled": true,
+    "timezone": "UTC",
+    "missedRunPolicy": "catch_up_once",
+    "preventOverlap": true,
+    "nextRunAt": "2026-12-05T10:01:20.805Z",
+    "occurrenceCount": 0,
+    "createdAt": "2026-12-05T10:01:16.005Z"
+  },
+  "afterTimedWait": {
+    "id": "b889f5ab",
+    "name": "Competitor Monitor (Timed Demo)",
+    "instruction": "Check competitor launches and public pricing updates; produce a concise dated delta note.",
+    "recurrence": {
+      "kind": "interval",
+      "everyMinutes": 0.08
+    },
+    "enabled": true,
+    "timezone": "UTC",
+    "missedRunPolicy": "catch_up_once",
+    "preventOverlap": true,
+    "nextRunAt": "2026-12-05T10:01:27.068Z",
+    "occurrenceCount": 1,
+    "createdAt": "2026-12-05T10:01:16.005Z",
+    "lastRunAt": "2026-12-05T10:01:22.268Z",
+    "lastStatus": "completed",
+    "lastRunId": "1a825e46",
+    "lastCompletedAt": "2026-12-05T10:01:24.963Z"
+  },
+  "occurrences": [
+    {
+      "occurrenceKey": "b889f5ab:2026-12-05T10:01:20.805Z",
+      "scheduleId": "b889f5ab",
+      "scheduledFor": "2026-12-05T10:01:20.805Z",
+      "runId": "1a825e46",
+      "status": "completed",
+      "createdAt": "2026-12-05T10:01:22.269Z",
+      "updatedAt": "2026-12-05T10:01:24.969Z"
+    }
+  ]
+}

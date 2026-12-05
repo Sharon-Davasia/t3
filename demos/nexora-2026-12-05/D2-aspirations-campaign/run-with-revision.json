@@ -1,0 +1,523 @@
+{
+  "note": "Executed in EXPLICIT [MOCK] LLM mode; demonstrates real mid-run revision isolating superseded tasks while preserving completed outputs.",
+  "revisionResponse": {
+    "run": {
+      "id": "25f64aaa",
+      "title": "Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and s",
+      "instruction": "Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\n[Revised #1]: Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+      "status": "running",
+      "planningMode": "heuristic",
+      "executionMode": "mock",
+      "plannerFallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true).",
+      "plan": {
+        "objective": "Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+        "required_capabilities": [
+          "writing",
+          "consolidation"
+        ],
+        "missing_specialists": [],
+        "memory_consulted": [],
+        "expected_deliverable_format": "Executive summary, evidence-backed analysis, comparison table, strategic opportunities & sources",
+        "verification_requirements": [
+          "Cite source URLs and access dates for public-web claims",
+          "Mark unavailable or unpublished pricing honestly as unknown",
+          "Separate verified tool outputs from interpretation and assumptions"
+        ],
+        "tasks": [
+          {
+            "id": "t1",
+            "title": "Draft business deliverable & assets",
+            "capability": "writing",
+            "agent": "Content Writer",
+            "depends_on": [],
+            "needs_approval": false,
+            "skills_required": [
+              "presentation-creation"
+            ],
+            "expected_output": "Draft content, calendar, or actionable communication artifact",
+            "input": "Draft the structured sections, copy, calendar, or plan requested by: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Ground claims in upstream task outputs and flag any unverified assumptions."
+          },
+          {
+            "id": "t2",
+            "title": "Consolidate into final business deliverable",
+            "capability": "consolidation",
+            "agent": "Chief of Staff",
+            "depends_on": [
+              "t1"
+            ],
+            "needs_approval": false,
+            "expected_output": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+            "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items."
+          }
+        ],
+        "source": "heuristic",
+        "fallbackReason": "Mock mode heuristic re-plan."
+      },
+      "missingSpecialists": [],
+      "routingWarnings": [],
+      "createdAt": "2026-12-05T10:01:13.203Z",
+      "concurrencyEvidence": {
+        "maxConcurrent": 1,
+        "overlaps": [],
+        "verified": false
+      },
+      "revisions": [
+        {
+          "revision": 1,
+          "at": "2026-12-05T10:01:13.253Z",
+          "instruction": "Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+          "preservedTaskIds": [],
+          "cancelledTaskIds": [
+            "d2f7caf4",
+            "45f5e8ac",
+            "7196fca5",
+            "6271fd87"
+          ],
+          "addedTaskIds": [
+            "3b58dc7e",
+            "250a3976"
+          ],
+          "planningMode": "heuristic"
+        }
+      ]
+    },
+    "added": [
+      {
+        "id": "3b58dc7e",
+        "runId": "25f64aaa",
+        "planKey": "t1",
+        "title": "Draft business deliverable & assets",
+        "capability": "writing",
+        "agentId": "e85pvxnh",
+        "dependsOn": [],
+        "status": "pending",
+        "input": "Draft the structured sections, copy, calendar, or plan requested by: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Ground claims in upstream task outputs and flag any unverified assumptions.",
+        "retries": 0,
+        "attemptCount": 0,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "skillsRequired": [
+          "presentation-creation"
+        ],
+        "expectedOutput": "Draft content, calendar, or actionable communication artifact",
+        "revision": 1,
+        "createdAt": "2026-12-05T10:01:13.250Z",
+        "updatedAt": "2026-12-05T10:01:13.250Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.250Z",
+            "type": "created",
+            "detail": "writing → agent e85pvxnh"
+          }
+        ]
+      },
+      {
+        "id": "250a3976",
+        "runId": "25f64aaa",
+        "planKey": "t2",
+        "title": "Consolidate into final business deliverable",
+        "capability": "consolidation",
+        "agentId": "yu9jor4e",
+        "dependsOn": [
+          "3b58dc7e"
+        ],
+        "status": "pending",
+        "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items.",
+        "retries": 0,
+        "attemptCount": 0,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "expectedOutput": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+        "revision": 1,
+        "createdAt": "2026-12-05T10:01:13.250Z",
+        "updatedAt": "2026-12-05T10:01:13.250Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.250Z",
+            "type": "created",
+            "detail": "consolidation → agent yu9jor4e"
+          }
+        ]
+      }
+    ],
+    "preservedTaskIds": [],
+    "supersededTaskIds": [
+      "d2f7caf4",
+      "45f5e8ac",
+      "7196fca5",
+      "6271fd87"
+    ]
+  },
+  "finalState": {
+    "run": {
+      "id": "25f64aaa",
+      "title": "Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and s",
+      "instruction": "Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\n[Revised #1]: Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+      "status": "done",
+      "planningMode": "heuristic",
+      "executionMode": "mock",
+      "plannerFallbackReason": "Mock mode active (no live LLM provider configured or MOCK_MODE=true).",
+      "plan": {
+        "objective": "Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+        "required_capabilities": [
+          "writing",
+          "consolidation"
+        ],
+        "missing_specialists": [],
+        "memory_consulted": [],
+        "expected_deliverable_format": "Executive summary, evidence-backed analysis, comparison table, strategic opportunities & sources",
+        "verification_requirements": [
+          "Cite source URLs and access dates for public-web claims",
+          "Mark unavailable or unpublished pricing honestly as unknown",
+          "Separate verified tool outputs from interpretation and assumptions"
+        ],
+        "tasks": [
+          {
+            "id": "t1",
+            "title": "Draft business deliverable & assets",
+            "capability": "writing",
+            "agent": "Content Writer",
+            "depends_on": [],
+            "needs_approval": false,
+            "skills_required": [
+              "presentation-creation"
+            ],
+            "expected_output": "Draft content, calendar, or actionable communication artifact",
+            "input": "Draft the structured sections, copy, calendar, or plan requested by: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Ground claims in upstream task outputs and flag any unverified assumptions."
+          },
+          {
+            "id": "t2",
+            "title": "Consolidate into final business deliverable",
+            "capability": "consolidation",
+            "agent": "Chief of Staff",
+            "depends_on": [
+              "t1"
+            ],
+            "needs_approval": false,
+            "expected_output": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+            "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items."
+          }
+        ],
+        "source": "heuristic",
+        "fallbackReason": "Mock mode heuristic re-plan."
+      },
+      "missingSpecialists": [],
+      "routingWarnings": [],
+      "createdAt": "2026-12-05T10:01:13.203Z",
+      "concurrencyEvidence": {
+        "maxConcurrent": 1,
+        "overlaps": [],
+        "verified": false
+      },
+      "revisions": [
+        {
+          "revision": 1,
+          "at": "2026-12-05T10:01:13.253Z",
+          "instruction": "Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.",
+          "preservedTaskIds": [],
+          "cancelledTaskIds": [
+            "d2f7caf4",
+            "45f5e8ac",
+            "7196fca5",
+            "6271fd87"
+          ],
+          "addedTaskIds": [
+            "3b58dc7e",
+            "250a3976"
+          ],
+          "planningMode": "heuristic"
+        }
+      ],
+      "deliverableKind": "complete",
+      "completedAt": "2026-12-05T10:01:15.285Z",
+      "deliverable": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Synthesise ONLY the verified completed task outputs above into ONE cohesive deliverable: executive summary first, structured substance and tables, recommendations, source URLs, and explicit disclosure of unknowns or inco\"\n\n**Active memory applied (loaded from Markdown):**\n- 4 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 0 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*\n\n---\n## Execution Integrity & Coverage Summary\n- **Planning mode:** `heuristic` (Mock mode active (no live LLM provider configured or MOCK_MODE=true).)\n- **Execution mode:** `mock`\n- **Outcome classification:** `complete` (2/2 active tasks succeeded)\n- **Parallel concurrency evidence:** peak 1 concurrent task(s) (sequential execution)\n- **Superseded by mid-run interruption:** 4 task(s) excluded to prevent stale contamination."
+    },
+    "tasks": [
+      {
+        "id": "d2f7caf4",
+        "runId": "25f64aaa",
+        "planKey": "t1",
+        "title": "Develop positioning and campaign strategy",
+        "capability": "strategy",
+        "agentId": "h6miiqob",
+        "dependsOn": [],
+        "status": "cancelled",
+        "input": "Develop strategy and concepts based on upstream findings for: \"Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\". Keep messaging responsible, grounded in audience concerns, and supported by clear success metrics.",
+        "retries": 0,
+        "attemptCount": 1,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "skillsRequired": [
+          "market-research",
+          "presentation-creation"
+        ],
+        "toolsRequired": [
+          "web_search"
+        ],
+        "expectedOutput": "Audience motivations, positioning statement, 3 concepts, and channel plan",
+        "revision": 0,
+        "createdAt": "2026-12-05T10:01:13.204Z",
+        "updatedAt": "2026-12-05T10:01:13.239Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.204Z",
+            "type": "created",
+            "detail": "strategy → agent h6miiqob"
+          },
+          {
+            "at": "2026-12-05T10:01:13.211Z",
+            "type": "started",
+            "detail": "attempt 1 (461dc195-b)",
+            "attemptId": "461dc195-b"
+          },
+          {
+            "at": "2026-12-05T10:01:13.212Z",
+            "type": "checkpoint",
+            "detail": "running turn with Marketing Strategist",
+            "attemptId": "461dc195-b"
+          },
+          {
+            "at": "2026-12-05T10:01:13.236Z",
+            "type": "superseded",
+            "detail": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\""
+          }
+        ],
+        "startedAt": "2026-12-05T10:01:13.211Z",
+        "checkpoint": "running turn with Marketing Strategist",
+        "superseded": true,
+        "completedAt": "2026-12-05T10:01:13.239Z",
+        "durationMs": 24,
+        "error": "Cancelled while running.",
+        "errorKind": "cancelled"
+      },
+      {
+        "id": "45f5e8ac",
+        "runId": "25f64aaa",
+        "planKey": "t2",
+        "title": "Draft deliverable & request external action approval",
+        "capability": "writing",
+        "agentId": "e85pvxnh",
+        "dependsOn": [
+          "d2f7caf4"
+        ],
+        "status": "cancelled",
+        "input": "Prepare the complete draft for \"Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\" and clearly preview the external action requested. This task requires explicit human approval before any external write.",
+        "retries": 0,
+        "attemptCount": 0,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": true,
+        "skillsRequired": [
+          "presentation-creation"
+        ],
+        "expectedOutput": "Draft content, calendar, or actionable communication artifact",
+        "revision": 0,
+        "createdAt": "2026-12-05T10:01:13.204Z",
+        "updatedAt": "2026-12-05T10:01:13.240Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.204Z",
+            "type": "created",
+            "detail": "writing → agent e85pvxnh"
+          },
+          {
+            "at": "2026-12-05T10:01:13.240Z",
+            "type": "superseded",
+            "detail": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\""
+          }
+        ],
+        "superseded": true,
+        "completedAt": "2026-12-05T10:01:13.240Z",
+        "error": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\"",
+        "errorKind": "cancelled"
+      },
+      {
+        "id": "7196fca5",
+        "runId": "25f64aaa",
+        "planKey": "t3",
+        "title": "Verify claims, calculations and gaps",
+        "capability": "verification",
+        "agentId": "tmtt7517",
+        "dependsOn": [
+          "d2f7caf4",
+          "45f5e8ac"
+        ],
+        "status": "cancelled",
+        "input": "Critically review the upstream outputs for \"Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\". Check every quantitative figure, competitor claim, and pricing reference. Flag unsupported statements, missing sources, or synthetic-data caveats.",
+        "retries": 0,
+        "attemptCount": 0,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "expectedOutput": "Claim-by-claim verdict (supported / unsupported / unverified) and key gaps",
+        "revision": 0,
+        "createdAt": "2026-12-05T10:01:13.204Z",
+        "updatedAt": "2026-12-05T10:01:13.242Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.204Z",
+            "type": "created",
+            "detail": "verification → agent tmtt7517"
+          },
+          {
+            "at": "2026-12-05T10:01:13.242Z",
+            "type": "superseded",
+            "detail": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\""
+          }
+        ],
+        "superseded": true,
+        "completedAt": "2026-12-05T10:01:13.242Z",
+        "error": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\"",
+        "errorKind": "cancelled"
+      },
+      {
+        "id": "6271fd87",
+        "runId": "25f64aaa",
+        "planKey": "t4",
+        "title": "Consolidate into final business deliverable",
+        "capability": "consolidation",
+        "agentId": "yu9jor4e",
+        "dependsOn": [
+          "d2f7caf4",
+          "45f5e8ac",
+          "7196fca5"
+        ],
+        "status": "cancelled",
+        "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Create a MeetUniversity Aspirations campaign for Class 11 students targeting parents and school counselors, plus a 30-day multi-channel content calendar. Draft only — do not publish externally.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items.",
+        "retries": 0,
+        "attemptCount": 0,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "expectedOutput": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+        "revision": 0,
+        "createdAt": "2026-12-05T10:01:13.204Z",
+        "updatedAt": "2026-12-05T10:01:13.243Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.204Z",
+            "type": "created",
+            "detail": "consolidation → agent yu9jor4e"
+          },
+          {
+            "at": "2026-12-05T10:01:13.243Z",
+            "type": "superseded",
+            "detail": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\""
+          }
+        ],
+        "superseded": true,
+        "completedAt": "2026-12-05T10:01:13.243Z",
+        "error": "Interrupted by revised instruction: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webina\"",
+        "errorKind": "cancelled"
+      },
+      {
+        "id": "3b58dc7e",
+        "runId": "25f64aaa",
+        "planKey": "t1",
+        "title": "Draft business deliverable & assets",
+        "capability": "writing",
+        "agentId": "e85pvxnh",
+        "dependsOn": [],
+        "status": "succeeded",
+        "input": "Draft the structured sections, copy, calendar, or plan requested by: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Ground claims in upstream task outputs and flag any unverified assumptions.",
+        "retries": 0,
+        "attemptCount": 1,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "skillsRequired": [
+          "presentation-creation"
+        ],
+        "expectedOutput": "Draft content, calendar, or actionable communication artifact",
+        "revision": 1,
+        "createdAt": "2026-12-05T10:01:13.250Z",
+        "updatedAt": "2026-12-05T10:01:14.127Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.250Z",
+            "type": "created",
+            "detail": "writing → agent e85pvxnh"
+          },
+          {
+            "at": "2026-12-05T10:01:13.255Z",
+            "type": "started",
+            "detail": "attempt 1 (abfaf84c-f)",
+            "attemptId": "abfaf84c-f"
+          },
+          {
+            "at": "2026-12-05T10:01:13.257Z",
+            "type": "checkpoint",
+            "detail": "running turn with Content Writer",
+            "attemptId": "abfaf84c-f"
+          },
+          {
+            "at": "2026-12-05T10:01:14.126Z",
+            "type": "succeeded",
+            "detail": "attempt abfaf84c-f (871ms)",
+            "attemptId": "abfaf84c-f"
+          }
+        ],
+        "startedAt": "2026-12-05T10:01:13.255Z",
+        "checkpoint": "completed",
+        "output": "**[MOCK]** **Content Writer** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"- Separate facts from interpretation explicitly.\"\n\n**Active memory applied (loaded from Markdown):**\n- 4 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 0 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*",
+        "completedAt": "2026-12-05T10:01:14.126Z",
+        "durationMs": 871
+      },
+      {
+        "id": "250a3976",
+        "runId": "25f64aaa",
+        "planKey": "t2",
+        "title": "Consolidate into final business deliverable",
+        "capability": "consolidation",
+        "agentId": "yu9jor4e",
+        "dependsOn": [
+          "3b58dc7e"
+        ],
+        "status": "succeeded",
+        "input": "Synthesise ONLY the actual completed task outputs into ONE cohesive business deliverable answering: \"Narrow focus specifically to Class 11 CBSE/ISC STEM students in Tier-1 and Tier-2 Indian cities with parent-first webinars.\". Include an executive summary, structured findings/tables, concrete recommendations, source references, and an explicit note of any unverified, incomplete, or failed items.",
+        "retries": 0,
+        "attemptCount": 1,
+        "maxRetries": 2,
+        "timeoutMs": 600000,
+        "needsApproval": false,
+        "expectedOutput": "Consolidated executive deliverable with source citations and explicit gap disclosure",
+        "revision": 1,
+        "createdAt": "2026-12-05T10:01:13.250Z",
+        "updatedAt": "2026-12-05T10:01:15.284Z",
+        "history": [
+          {
+            "at": "2026-12-05T10:01:13.250Z",
+            "type": "created",
+            "detail": "consolidation → agent yu9jor4e"
+          },
+          {
+            "at": "2026-12-05T10:01:14.127Z",
+            "type": "started",
+            "detail": "attempt 1 (efb29f78-4)",
+            "attemptId": "efb29f78-4"
+          },
+          {
+            "at": "2026-12-05T10:01:14.129Z",
+            "type": "checkpoint",
+            "detail": "running turn with Chief of Staff",
+            "attemptId": "efb29f78-4"
+          },
+          {
+            "at": "2026-12-05T10:01:15.284Z",
+            "type": "succeeded",
+            "detail": "attempt efb29f78-4 (1157ms)",
+            "attemptId": "efb29f78-4"
+          }
+        ],
+        "startedAt": "2026-12-05T10:01:14.127Z",
+        "checkpoint": "completed",
+        "output": "**[MOCK]** **Chief of Staff** received your instruction while running in explicit mock mode (no live LLM provider configured).\n\n> \"Synthesise ONLY the verified completed task outputs above into ONE cohesive deliverable: executive summary first, structured substance and tables, recommendations, source URLs, and explicit disclosure of unknowns or inco\"\n\n**Active memory applied (loaded from Markdown):**\n- 4 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n- 0 task(s) succeeded, 0 failed. Planning: heuristic, Execution: mock.\n\n*Configure Google Gemini, Groq, Nebius, OpenAI, Anthropic, or a local Ollama endpoint in `.env` for live model inference.*",
+        "completedAt": "2026-12-05T10:01:15.284Z",
+        "durationMs": 1157
+      }
+    ]
+  }
+}
