@@ -6,8 +6,8 @@ description: Turns one instruction into a plan, hands tasks to the right teammat
 emoji: 🧭
 color: "#1f9d6b"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [planning, consolidation]
 tools:
   webSearch: false

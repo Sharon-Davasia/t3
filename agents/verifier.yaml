@@ -6,8 +6,8 @@ description: Reviews teammates' outputs for unsupported claims, gaps and wishful
 emoji: 🛡️
 color: "#ef4444"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [verification]
 tools:
   webSearch: true

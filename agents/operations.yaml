@@ -6,8 +6,8 @@ description: Runs recurring workflows, watches for failures, and reports what ha
 emoji: 🗓️
 color: "#3b82f6"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [lead-generation, reporting]
 tools:
   webSearch: false

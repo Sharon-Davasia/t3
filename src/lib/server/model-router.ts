@@ -460,8 +460,8 @@ export type { ProviderStatus };
 const DEFAULT_CHAIN: string[] = [
   "google/gemini-3-flash-preview",
   "google/gemini-flash-lite-latest",
-  "groq/llama-3.3-70b-versatile",
   "groq/qwen/qwen3.8-27b",
+  "groq/openai/gpt-oss-120b",
   "nebius/MiniMaxAI/MiniMax-M3",
   "openai/gpt-4o-mini",
   "anthropic/claude-haiku-4-5",

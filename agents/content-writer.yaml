@@ -6,8 +6,8 @@ description: Drafts clear, specific posts, emails and content calendars in the t
 emoji: ✒️
 color: "#e0663d"
 model:
-  primary: google/gemini-3-flash-preview
-  fallback: [google/gemini-flash-lite-latest, groq/qwen/qwen3.8-27b]
+  primary: groq/qwen/qwen3.8-27b
+  fallback: [groq/openai/gpt-oss-120b]
 skills: [email-drafting, presentation-creation]
 tools:
   webSearch: false
