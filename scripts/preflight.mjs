@@ -1,52 +1,64 @@
-// Preflight: check everything a demo day needs. Never prints secret values.
-// Usage: pnpm preflight   (starts nothing; expects the app NOT required for key checks)
-import { readFileSync, existsSync } from "node:fs";
+#!/usr/bin/env node
+// Nexora — Autonomous Workforce OS preflight check.
+// Verifies Node version, .env keys (honestly reporting configured vs unverified),
+// agent YAML specs, skill definitions, and storage directories.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-const results = [];
-const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`); };
+const root = process.cwd();
+const envPath = join(root, ".env");
+const fileEnv = {};
+if (existsSync(envPath)) {
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const eq = t.indexOf("=");
+    if (eq > 0) fileEnv[t.slice(0, eq).trim()] = t.slice(eq + 1).trim();
+  }
+}
+const has = (k) => Boolean(process.env[k] || fileEnv[k]);
 
-// 1. .env keys exist (names only, never values)
-const env = existsSync(".env") ? readFileSync(".env", "utf8") : "";
-const key = (name) => { const m = env.match(new RegExp(`^${name}=(.+)$`, "m")); return m ? m[1].trim() : ""; };
-for (const k of ["GOOGLE_GENERATIVE_AI_API_KEY", "NOTION_TOKEN", "NOTION_PAGE_ID", "GROQ_API_KEY", "GITHUB_TOKEN"]) {
-  check(`env ${k}`, Boolean(key(k)), key(k) ? "present (value hidden)" : "missing");
+const major = Number(process.versions.node.split(".")[0]);
+console.log("Nexora — Autonomous Workforce OS · Preflight Check");
+console.log("Built on the OpenCrewBot open-source foundation.\n");
+
+console.log(`[${major >= 20 ? "OK" : "FAIL"}] Node.js ${process.versions.node} (requires >= 20)`);
+console.log(`[${existsSync(envPath) ? "OK" : "WARN"}] .env file ${existsSync(envPath) ? "found" : "missing (copy .env.example to .env)"}`);
+
+const llmProviders = [
+  ["Google Gemini", has("GOOGLE_GENERATIVE_AI_API_KEY") || has("GOOGLE_API_KEY")],
+  ["Groq", has("GROQ_API_KEY")],
+  ["Nebius", has("NEBIUS_API_KEY")],
+  ["OpenAI", has("OPENAI_API_KEY")],
+  ["Anthropic", has("ANTHROPIC_API_KEY")],
+  ["OpenAI-compatible", has("OPENAI_COMPAT_BASE_URL")],
+  ["Ollama (local)", has("OLLAMA_BASE_URL")],
+];
+const configuredLlms = llmProviders.filter(([, ok]) => ok).map(([n]) => n);
+console.log(
+  `[${configuredLlms.length ? "OK" : "INFO"}] LLM providers configured: ${configuredLlms.length ? configuredLlms.join(", ") : "none (will run in explicit [MOCK] mode)"}`,
+);
+
+const integrations = [
+  ["GitHub", has("GITHUB_TOKEN") || has("GH_TOKEN")],
+  ["Notion", has("NOTION_API_KEY")],
+  ["Slack", has("SLACK_BOT_TOKEN")],
+  ["Composio", has("COMPOSIO_API_KEY")],
+  ["Tavily (optional search)", has("TAVILY_API_KEY")],
+  ["Browserbase (optional)", has("BROWSERBASE_API_KEY") && has("BROWSERBASE_PROJECT_ID")],
+];
+console.log("\nIntegrations (key presence = configured_unverified; run Verify in UI/API for live check):");
+for (const [name, ok] of integrations) {
+  console.log(`  - ${name}: ${ok ? "configured_unverified" : "not_configured"}`);
 }
 
-// 2. One tiny live call per configured model provider
-const gem = key("GOOGLE_GENERATIVE_AI_API_KEY");
-if (gem) {
-  try {
-    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5", { headers: { "x-goog-api-key": gem }, signal: AbortSignal.timeout(15000) });
-    const d = await res.json();
-    check("Gemini live", res.ok, res.ok ? `${d.models?.length ?? 0}+ models listed` : `HTTP ${res.status}`);
-  } catch (e) { check("Gemini live", false, String(e).slice(0, 80)); }
-}
-const groq = key("GROQ_API_KEY");
-if (groq) {
-  try {
-    const res = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${groq}` }, signal: AbortSignal.timeout(15000) });
-    const d = await res.json();
-    check("Groq live", res.ok, res.ok ? `${d.data?.length ?? 0} models listed` : `HTTP ${res.status}`);
-  } catch (e) { check("Groq live", false, String(e).slice(0, 80)); }
-}
+const agents = existsSync(join(root, "agents"))
+  ? readdirSync(join(root, "agents")).filter((f) => /\.(ya?ml|md)$/i.test(f))
+  : [];
+const skills = existsSync(join(root, "skills"))
+  ? readdirSync(join(root, "skills")).filter((d) => existsSync(join(root, "skills", d, "SKILL.md")))
+  : [];
 
-// 3. Notion access (read the page)
-const notion = key("NOTION_TOKEN"), page = key("NOTION_PAGE_ID");
-if (notion && page) {
-  try {
-    const res = await fetch(`https://api.notion.com/v1/pages/${page}`, { headers: { Authorization: `Bearer ${notion}`, "Notion-Version": "2022-06-28" }, signal: AbortSignal.timeout(15000) });
-    check("Notion read", res.ok, res.ok ? "page reachable" : `HTTP ${res.status} (share the page with the integration if 404)`);
-  } catch (e) { check("Notion read", false, String(e).slice(0, 80)); }
-} else check("Notion read", false, "NOTION_TOKEN/NOTION_PAGE_ID missing");
-
-// 4. MCP tools (stdio server is spawned by the app; here we check the registered server via the DB is impractical — probe the app API if running)
-try {
-  const st = await fetch("http://127.0.0.1:3000/api/integrations", { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
-  const mcp = st.mcpServers ?? [];
-  check("App reachable on 3000", true, `mock=${st.keys ? "" : "?"}${mcp.length} MCP server(s) registered`);
-} catch { check("App reachable on 3000", false, "start `pnpm dev` first for this check"); }
-
-const failed = results.filter((r) => !r.ok).length;
-console.log(`
-${results.length - failed}/${results.length} PASS${failed ? ` — ${failed} FAIL` : ""}`);
-process.exit(failed ? 1 : 0);
+console.log(`\n[${agents.length >= 8 ? "OK" : "WARN"}] Specialist agent YAML files: ${agents.length} (${agents.sort().join(", ")})`);
+console.log(`[${skills.length >= 8 ? "OK" : "WARN"}] Skill definitions (SKILL.md): ${skills.length} (${skills.sort().join(", ")})`);
+console.log("\nRun `pnpm.cmd dev` (Windows) or `pnpm dev` (macOS/Linux) to launch on http://127.0.0.1:3000.");

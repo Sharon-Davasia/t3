@@ -1,40 +1,72 @@
-// Your own MCP servers (GitHub's remote server, a company server, anything
-// that speaks MCP over HTTP). Tokens are stored server-side in the app's
-// database and never sent to the browser.
+// MCP Server Registry (Module H): supports remote HTTPS streamable-HTTP MCP
+// servers AND bounded local stdio servers (e.g. @modelcontextprotocol/server-filesystem)
+// restricted strictly to explicitly permitted directories.
+// Tokens stay server-side in SQLite and are never sent to the browser.
 import { randomUUID } from "node:crypto";
+import { resolve, sep } from "node:path";
 import { MCPClient } from "@mastra/mcp";
 import type { ToolsInput } from "@mastra/core/agent";
 import type { McpServer } from "@/lib/shared/types";
-import { getSetting, setSetting } from "./db";
+import { DATA_DIR } from "./config";
+import { getSetting, saveIntegrationCheck, setSetting } from "./db";
 import { InputError } from "./errors";
+import { publish } from "./bus";
 
 interface StoredServer {
   id: string;
   name: string;
   url: string;
-  /** "http" (default) speaks streamable HTTP to `url`; "stdio" spawns `command`. */
   transport?: "http" | "stdio";
-  /** stdio only: executable (must be npx) and its args. No shell is involved. */
   command?: string;
   args?: string[];
-  /** Sent as `Authorization: Bearer <token>`. */
+  allowedDirs?: string[];
   token?: string;
-  /** Extra headers, e.g. a toolset filter. Values can be secret too. */
   headers?: Record<string, string>;
+  lastVerifiedAt?: string;
+  toolCount?: number;
+  lastError?: string;
 }
 
 const KEY = "mcp.servers";
+
+/** Directories a local stdio filesystem MCP server is permitted to access. */
+export function permittedMcpRoots(): string[] {
+  const configured = (process.env.MCP_ALLOWED_DIRS ?? "")
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((p) => resolve(p));
+  return configured.length ? configured : [resolve(DATA_DIR), resolve("./demos"), resolve("./skills")];
+}
+
+function isDirPermitted(dirArg: string): boolean {
+  if (dirArg.includes("..")) return false;
+  const full = resolve(dirArg);
+  // Never expose filesystem root or system directories.
+  if (full === "/" || /^(\/etc|\/root|\/proc|\/sys|\/var|\/usr|C:\\Windows)/i.test(full)) return false;
+  return permittedMcpRoots().some((root) => full === root || full.startsWith(`${root}${sep}`));
+}
 
 async function stored(): Promise<StoredServer[]> {
   return (await getSetting<StoredServer[]>(KEY)) ?? [];
 }
 
 function toPublic(s: StoredServer): McpServer {
-  return { id: s.id, name: s.name, url: s.url, hasToken: Boolean(s.token), headerNames: Object.keys(s.headers ?? {}) };
+  return {
+    id: s.id,
+    name: s.name,
+    url: s.url,
+    transport: s.transport ?? "http",
+    hasToken: Boolean(s.token),
+    headerNames: Object.keys(s.headers ?? {}),
+    allowedDirs: s.allowedDirs,
+    lastVerifiedAt: s.lastVerifiedAt,
+    toolCount: s.toolCount,
+    lastError: s.lastError,
+  };
 }
 
 export async function listServers(): Promise<McpServer[]> {
-  // Collapse same-name duplicates (keep the first) so the UI never shows repeats.
   const all = await stored();
   const seen = new Set<string>();
   const kept: StoredServer[] = [];
@@ -48,22 +80,36 @@ export async function listServers(): Promise<McpServer[]> {
   return kept.map(toPublic);
 }
 
-/** Tool names are prefixed with the server key, so keep it short and safe. */
 export function serverKey(id: string): string {
   return `mcp_${id}`;
 }
 
-function validate(input: { name?: string; url?: string; transport?: string; command?: string; args?: string[] }) {
+function validate(input: { name?: string; url?: string; transport?: string; command?: string; args?: string[]; authorizeStdio?: boolean }) {
   if (!input.name?.trim()) throw new InputError("Give the server a name.");
   if (input.transport === "stdio") {
-    // Only allow npx-launched official @modelcontextprotocol servers: no shell,
-    // no arbitrary binaries, args passed as an array.
-    if (input.command !== "npx") throw new InputError("stdio servers must launch via npx.");
-    const args = input.args ?? [];
-    if (!args.some((a) => a.startsWith("@modelcontextprotocol/"))) {
-      throw new InputError("Only official @modelcontextprotocol/* servers are allowed.");
+    if (input.command !== "npx" && input.command !== "npx.cmd" && input.command !== "node") {
+      throw new InputError("stdio MCP servers must launch via npx (or node for a local official script).");
     }
-    if (args.some((a) => /[&|><;"]/.test(a))) throw new InputError("Args contain shell characters.");
+    const args = input.args ?? [];
+    if (args.some((a) => /[&|><;"`$]/.test(a))) throw new InputError("Args contain forbidden shell characters.");
+    if (input.command.startsWith("npx") && !args.some((a) => a.startsWith("@modelcontextprotocol/"))) {
+      throw new InputError("Only official @modelcontextprotocol/* servers are allowed via npx.");
+    }
+    // For filesystem server, enforce explicit permitted directory boundaries.
+    const fsIdx = args.findIndex((a) => a.includes("server-filesystem"));
+    if (fsIdx >= 0) {
+      const dirArgs = args.slice(fsIdx + 1).filter((a) => !a.startsWith("-"));
+      if (dirArgs.length === 0) {
+        throw new InputError("Specify at least one explicitly permitted directory for the MCP filesystem server.");
+      }
+      for (const dir of dirArgs) {
+        if (!isDirPermitted(dir)) {
+          throw new InputError(
+            `Directory "${dir}" is outside permitted MCP roots (${permittedMcpRoots().join(", ")}). Set MCP_ALLOWED_DIRS to permit another path explicitly.`,
+          );
+        }
+      }
+    }
     return;
   }
   try {
@@ -73,30 +119,60 @@ function validate(input: { name?: string; url?: string; transport?: string; comm
     }
   } catch (error) {
     if (error instanceof InputError) throw error;
-    throw new InputError("That doesn't look like a URL.");
+    throw new InputError("That doesn't look like a valid URL.");
   }
 }
 
-export async function addServer(input: { name: string; url?: string; transport?: "http" | "stdio"; command?: string; args?: string[]; token?: string; headers?: Record<string, string> }): Promise<McpServer> {
+export async function addServer(input: {
+  name: string;
+  url?: string;
+  transport?: "http" | "stdio";
+  command?: string;
+  args?: string[];
+  token?: string;
+  headers?: Record<string, string>;
+  authorizeStdio?: boolean;
+}): Promise<McpServer> {
   validate(input);
-  // Idempotent by name: re-adding a server updates it instead of duplicating.
-  const existing = (await stored()).find((s) => s.name === input.name.trim().slice(0, 40));
+  const cleanName = input.name.trim().slice(0, 40);
+  const fsIdx = (input.args ?? []).findIndex((a) => a.includes("server-filesystem"));
+  const allowedDirs =
+    input.transport === "stdio" && fsIdx >= 0
+      ? (input.args ?? []).slice(fsIdx + 1).filter((a) => !a.startsWith("-")).map((d) => resolve(d))
+      : undefined;
+
+  const existing = (await stored()).find((s) => s.name.toLowerCase() === cleanName.toLowerCase());
   if (existing) {
-    const updated: StoredServer = { ...existing, url: input.url?.trim() ?? existing.url, transport: input.transport ?? existing.transport, command: input.command ?? existing.command, args: input.args ?? existing.args, token: input.token?.trim() || existing.token, headers: input.headers ?? existing.headers };
-    await setSetting(KEY, (await stored()).map((s) => (s.id === existing.id ? updated : s)));
+    const updated: StoredServer = {
+      ...existing,
+      url: input.url?.trim() ?? existing.url,
+      transport: input.transport ?? existing.transport,
+      command: input.command ?? existing.command,
+      args: input.args ?? existing.args,
+      allowedDirs: allowedDirs ?? existing.allowedDirs,
+      token: input.token?.trim() || existing.token,
+      headers: input.headers ?? existing.headers,
+    };
+    await setSetting(
+      KEY,
+      (await stored()).map((s) => (s.id === existing.id ? updated : s)),
+    );
+    publish({ type: "integrations-changed" });
     return toPublic(updated);
   }
   const server: StoredServer = {
     id: randomUUID().slice(0, 6),
-    name: input.name.trim().slice(0, 40),
-    url: input.url?.trim() ?? "stdio://local",
+    name: cleanName,
+    url: input.url?.trim() ?? (input.transport === "stdio" ? `stdio://${input.command ?? "npx"}` : ""),
     transport: input.transport === "stdio" ? "stdio" : "http",
     command: input.transport === "stdio" ? input.command : undefined,
     args: input.transport === "stdio" ? input.args : undefined,
+    allowedDirs,
     token: input.token?.trim() || undefined,
     headers: Object.fromEntries(Object.entries(input.headers ?? {}).filter(([k, v]) => k.trim() && v.trim())),
   };
   await setSetting(KEY, [...(await stored()), server]);
+  publish({ type: "integrations-changed" });
   return toPublic(server);
 }
 
@@ -105,6 +181,7 @@ export async function removeServer(id: string): Promise<void> {
     KEY,
     (await stored()).filter((s) => s.id !== id),
   );
+  publish({ type: "integrations-changed" });
 }
 
 function clientFor(servers: StoredServer[], id: string): MCPClient {
@@ -127,13 +204,42 @@ function clientFor(servers: StoredServer[], id: string): MCPClient {
   });
 }
 
-/** Connect once and report how many tools the server offers. */
-export async function testServer(id: string): Promise<{ tools: number }> {
-  const server = (await stored()).find((s) => s.id === id);
+/** Connect once, discover live tools, persist verification metadata on the server + integration_checks. */
+export async function testServer(id: string): Promise<{ tools: number; toolNames: string[] }> {
+  const all = await stored();
+  const server = all.find((s) => s.id === id);
   if (!server) throw new InputError("That server doesn't exist.");
   const client = clientFor([server], `test-${id}-${Date.now()}`);
+  const t0 = Date.now();
+  const now = new Date().toISOString();
   try {
-    return { tools: Object.keys(await client.listTools()).length };
+    const listed = await client.listTools();
+    const toolNames = Object.keys(listed);
+    const updated: StoredServer = { ...server, lastVerifiedAt: now, toolCount: toolNames.length, lastError: undefined };
+    await setSetting(KEY, all.map((s) => (s.id === id ? updated : s)));
+    await saveIntegrationCheck({
+      id: "mcp",
+      verificationState: "connected_verified",
+      checkedAt: now,
+      lastVerifiedAt: now,
+      latencyMs: Date.now() - t0,
+      detail: `Verified "${server.name}" (${toolNames.length} tool(s) discovered).`,
+    });
+    publish({ type: "integrations-changed" });
+    return { tools: toolNames.length, toolNames };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.slice(0, 180) : String(err);
+    const updated: StoredServer = { ...server, lastError: msg };
+    await setSetting(KEY, all.map((s) => (s.id === id ? updated : s)));
+    await saveIntegrationCheck({
+      id: "mcp",
+      verificationState: "unavailable",
+      checkedAt: now,
+      latencyMs: Date.now() - t0,
+      lastError: `${server.name}: ${msg}`,
+    });
+    publish({ type: "integrations-changed" });
+    throw err;
   } finally {
     await client.disconnect().catch(() => {});
   }
@@ -146,7 +252,6 @@ export async function mcpTools(ids: string[], clientId: string): Promise<{ tools
   const tools: ToolsInput = {};
   const errors: string[] = [];
   const clients: MCPClient[] = [];
-  // One client per server, so one unreachable server doesn't take the others down.
   for (const server of servers) {
     const client = clientFor([server], `${clientId}-${server.id}`);
     clients.push(client);
@@ -156,5 +261,9 @@ export async function mcpTools(ids: string[], clientId: string): Promise<{ tools
       errors.push(`${server.name}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return { tools, errors, close: async () => void (await Promise.all(clients.map((c) => c.disconnect().catch(() => {})))) };
+  return {
+    tools,
+    errors,
+    close: async () => void (await Promise.all(clients.map((c) => c.disconnect().catch(() => {})))),
+  };
 }

@@ -1,30 +1,42 @@
-// App storage: bots, rooms, and the chat transcript the UI shows. Mastra keeps
-// its own store (mastra.db) for each bot's model-facing thread history.
+// App storage: bots, rooms, transcripts, orchestration runs/tasks, approvals,
+// durable room collaboration queues, schedule occurrences, integration checks,
+// idempotency keys, usage events and append-only audit log.
+// Mastra keeps its own store (mastra.db) for each bot's model-facing thread history.
 import { createClient, type Client } from "@libsql/client";
 import { APP_DB_URL } from "./config";
 import type {
   Bot,
   ChatMessage,
   ConversationId,
+  IntegrationVerificationState,
   PendingApproval,
   Room,
   RunRecord,
+  ScheduleOccurrenceRecord,
   ScheduleRecord,
   TaskRecord,
 } from "@/lib/shared/types";
 
-// Cached across hot reloads, together with the file it points at, so a
-// changed database path opens a fresh connection instead of reusing one
-// bound to a file that has moved.
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
 
-/** Bump when a table is added, so a hot-reloaded server re-runs the CREATE statements. */
-const SCHEMA_VERSION = 6;
+/** Bump when tables/columns are added, so a hot-reloaded server migrates safely. */
+const SCHEMA_VERSION = 7;
+
+async function safeAlter(db: Client, sql: string): Promise<void> {
+  try {
+    await db.execute(sql);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/duplicate column/i.test(msg)) throw err;
+  }
+}
 
 async function open(): Promise<Client> {
   const db = createClient({ url: APP_DB_URL });
   await db.batch(
     [
+      "PRAGMA journal_mode = WAL",
+      "PRAGMA busy_timeout = 5000",
       "CREATE TABLE IF NOT EXISTS bots (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
       `CREATE TABLE IF NOT EXISTS messages (
@@ -51,6 +63,10 @@ async function open(): Promise<Client> {
         input_tokens INTEGER NOT NULL DEFAULT 0,
         output_tokens INTEGER NOT NULL DEFAULT 0,
         cost_usd REAL,
+        latency_ms INTEGER,
+        fallback_used INTEGER NOT NULL DEFAULT 0,
+        fallback_from TEXT,
+        error TEXT,
         created_at TEXT NOT NULL
       )`,
       "CREATE INDEX IF NOT EXISTS usage_by_created ON usage_events (created_at)",
@@ -84,6 +100,41 @@ async function open(): Promise<Client> {
         data TEXT NOT NULL
       )`,
       "CREATE INDEX IF NOT EXISTS schedules_by_next ON schedules (enabled, next_run_at)",
+      `CREATE TABLE IF NOT EXISTS schedule_occurrences (
+        occurrence_key TEXT PRIMARY KEY,
+        schedule_id TEXT NOT NULL,
+        scheduled_for TEXT NOT NULL,
+        run_id TEXT,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS occurrences_by_schedule ON schedule_occurrences (schedule_id, created_at)",
+      `CREATE TABLE IF NOT EXISTS room_queues (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        conversation_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        data TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS room_queues_by_status ON room_queues (status, updated_at)",
+      `CREATE TABLE IF NOT EXISTS integration_checks (
+        id TEXT PRIMARY KEY,
+        status TEXT NOT NULL,
+        checked_at TEXT NOT NULL,
+        data TEXT NOT NULL
+      )`,
+      `CREATE TABLE IF NOT EXISTS idempotency_keys (
+        key TEXT PRIMARY KEY,
+        tool TEXT NOT NULL,
+        status TEXT NOT NULL,
+        result_json TEXT,
+        error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
       `CREATE TABLE IF NOT EXISTS audit_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         at TEXT NOT NULL,
@@ -93,13 +144,17 @@ async function open(): Promise<Client> {
     ],
     "write",
   );
+  // Migrate pre-v7 usage_events tables cleanly without dropping rows.
+  await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN latency_ms INTEGER");
+  await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN fallback_used INTEGER NOT NULL DEFAULT 0");
+  await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN fallback_from TEXT");
+  await safeAlter(db, "ALTER TABLE usage_events ADD COLUMN error TEXT");
   return db;
 }
 
 export function db(): Promise<Client> {
   const cached = g.__opencrewbotDb;
   if (cached?.url === APP_DB_URL && cached.schema === SCHEMA_VERSION) return cached.client;
-  // Close the old connection (an older build cached the bare promise).
   const stale = cached && "client" in cached ? cached.client : (cached as unknown as Promise<Client> | undefined);
   void stale?.then((c) => c.close()).catch(() => {});
   const client = open();
@@ -125,21 +180,19 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 
 import { migrateBotModel } from "./model-router";
 
-/** Fill in fields added after a bot was saved, so older rows keep working.
- * Also migrates model configs whose provider has no key (idempotent). */
 function normalizeBot(raw: Bot): Bot {
-  // "ask" was the pre-2.0 name of ask_first; stored rows may still say it.
   const approval = (raw as { approval: string }).approval === "ask" ? "ask_first" : raw.approval;
   const migrated = migrateBotModel(raw);
-  // Keep the display/default model in sync with the effective chain primary.
-  const syncModel = !migrated && raw.modelConfig?.primary && raw.model !== raw.modelConfig.primary
-    ? { model: raw.modelConfig.primary }
-    : {};
+  const syncModel =
+    !migrated && raw.modelConfig?.primary && raw.model !== raw.modelConfig.primary
+      ? { model: raw.modelConfig.primary }
+      : {};
   return {
     ...raw,
     connections: raw.connections ?? [],
     approval,
     allowList: raw.allowList ?? [],
+    capabilities: raw.capabilities ?? [],
     ...(migrated ? { modelConfig: migrated.modelConfig, model: migrated.model } : {}),
     ...syncModel,
   };
@@ -193,6 +246,55 @@ export async function deleteRoomRow(id: string): Promise<void> {
   await (await db()).execute({ sql: "DELETE FROM rooms WHERE id = ?", args: [id] });
 }
 
+// ── durable room collaboration queues (Module C restart recovery) ───────
+
+export interface PersistedRoomQueue {
+  id: string;
+  roomId: string;
+  conversationId: string;
+  status: "active" | "completed" | "escalated" | "stopped";
+  startedAt: string;
+  updatedAt: string;
+  turns: number;
+  tokens: number;
+  costUsd: number;
+  escalated: string | null;
+  seenPrompts: string[];
+  completedKeys: string[];
+  pending: Array<{
+    botId: string;
+    route: ChatMessage["route"];
+    depth: number;
+    type: NonNullable<ChatMessage["collab"]>["type"];
+    parentMessageId?: string;
+    fromBotId?: string;
+  }>;
+}
+
+export async function saveRoomQueue(queue: PersistedRoomQueue): Promise<void> {
+  await (await db()).execute({
+    sql: `INSERT INTO room_queues (id, room_id, conversation_id, status, created_at, updated_at, data)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at, data = excluded.data`,
+    args: [queue.id, queue.roomId, queue.conversationId, queue.status, queue.startedAt, queue.updatedAt, JSON.stringify(queue)],
+  });
+}
+
+export async function listActiveRoomQueues(): Promise<PersistedRoomQueue[]> {
+  const rows = await (await db()).execute("SELECT data FROM room_queues WHERE status = 'active' ORDER BY updated_at ASC");
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as PersistedRoomQueue);
+}
+
+export async function listRoomQueues(roomId?: string, limit = 50): Promise<PersistedRoomQueue[]> {
+  const rows = roomId
+    ? await (await db()).execute({
+        sql: "SELECT data FROM room_queues WHERE room_id = ? ORDER BY updated_at DESC LIMIT ?",
+        args: [roomId, limit],
+      })
+    : await (await db()).execute({ sql: "SELECT data FROM room_queues ORDER BY updated_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as PersistedRoomQueue);
+}
+
 // ── messages ────────────────────────────────────────────────────────────
 
 export async function saveMessage(message: ChatMessage): Promise<void> {
@@ -217,7 +319,6 @@ export async function clearMessages(conversationId: ConversationId): Promise<voi
   await (await db()).execute({ sql: "DELETE FROM messages WHERE conversation_id = ?", args: [conversationId] });
 }
 
-/** The newest message per conversation, for sidebar previews. */
 export async function lastMessages(): Promise<Map<ConversationId, ChatMessage>> {
   const rows = await (await db()).execute(
     `SELECT m.data FROM messages m
@@ -250,7 +351,6 @@ export async function markRead(conversationId: ConversationId): Promise<void> {
   });
 }
 
-/** Bumped by "Clear chat" so each bot starts a fresh model-side thread. */
 export async function conversationGeneration(conversationId: ConversationId): Promise<number> {
   const rows = await (await db()).execute({
     sql: "SELECT generation FROM conversations WHERE id = ?",
@@ -279,6 +379,11 @@ export async function saveRunRow(run: unknown): Promise<void> {
   });
 }
 
+export async function getRunRow(id: string): Promise<RunRecord | null> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM runs WHERE id = ?", args: [id] });
+  return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as RunRecord) : null;
+}
+
 export async function listRunRows(limit = 100): Promise<RunRecord[]> {
   const rows = await (await db()).execute({
     sql: "SELECT data FROM runs ORDER BY created_at DESC LIMIT ?",
@@ -296,6 +401,20 @@ export async function saveTaskRow(task: unknown): Promise<void> {
   });
 }
 
+/** Atomic compare-and-swap task status transition. Returns true iff updated. */
+export async function transitionTaskRowAtomic(
+  id: string,
+  expectedStatuses: string[],
+  next: TaskRecord,
+): Promise<boolean> {
+  const placeholders = expectedStatuses.map(() => "?").join(", ");
+  const res = await (await db()).execute({
+    sql: `UPDATE tasks SET status = ?, data = ? WHERE id = ? AND status IN (${placeholders})`,
+    args: [next.status, JSON.stringify(next), id, ...expectedStatuses],
+  });
+  return (res.rowsAffected ?? 0) === 1;
+}
+
 export async function getTaskRow(id: string): Promise<TaskRecord | null> {
   const rows = await (await db()).execute({ sql: "SELECT data FROM tasks WHERE id = ?", args: [id] });
   return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as TaskRecord) : null;
@@ -311,7 +430,7 @@ export async function listTaskRows(runId?: string): Promise<TaskRecord[]> {
   return rows.rows.map((r) => JSON.parse(String(r.data)) as TaskRecord);
 }
 
-// ── approval queue (persisted, so pending asks survive a restart) ───────
+// ── approval queue (atomic transitions prevent conflicting decisions) ───
 
 export async function saveApproval(approval: PendingApproval): Promise<void> {
   await (await db()).execute({
@@ -321,12 +440,50 @@ export async function saveApproval(approval: PendingApproval): Promise<void> {
   });
 }
 
+/** Atomic transition from one exact status (e.g. "pending" -> "approved"|"rejected"|"expired"|"cancelled",
+ * or "approved" -> "consumed"). Returns true iff this caller won the race. */
+export async function transitionApprovalAtomic(
+  id: string,
+  expectedStatus: PendingApproval["status"],
+  next: PendingApproval,
+): Promise<boolean> {
+  const res = await (await db()).execute({
+    sql: "UPDATE approvals SET status = ?, data = ? WHERE id = ? AND status = ?",
+    args: [next.status, JSON.stringify(next), id, expectedStatus],
+  });
+  return (res.rowsAffected ?? 0) === 1;
+}
+
 export async function getApproval(id: string): Promise<PendingApproval | null> {
   const rows = await (await db()).execute({ sql: "SELECT data FROM approvals WHERE id = ?", args: [id] });
   return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as PendingApproval) : null;
 }
 
-export async function listApprovals(status?: PendingApproval["status"], limit = 100): Promise<PendingApproval[]> {
+export async function findApprovalByToolCall(conversationId: string, toolCallId: string): Promise<PendingApproval | null> {
+  const rows = await (await db()).execute({
+    sql: "SELECT data FROM approvals WHERE data LIKE ? ORDER BY requested_at DESC LIMIT 10",
+    args: [`%${toolCallId}%`],
+  });
+  for (const r of rows.rows) {
+    const a = JSON.parse(String(r.data)) as PendingApproval;
+    if (a.conversationId === conversationId && a.toolCallId === toolCallId) return a;
+  }
+  return null;
+}
+
+export async function findPendingApprovalByTask(taskId: string): Promise<PendingApproval | null> {
+  const rows = await (await db()).execute({
+    sql: "SELECT data FROM approvals WHERE status = 'pending' AND data LIKE ? ORDER BY requested_at DESC LIMIT 10",
+    args: [`%${taskId}%`],
+  });
+  for (const r of rows.rows) {
+    const a = JSON.parse(String(r.data)) as PendingApproval;
+    if (a.taskId === taskId) return a;
+  }
+  return null;
+}
+
+export async function listApprovals(status?: PendingApproval["status"], limit = 200): Promise<PendingApproval[]> {
   const rows = status
     ? await (await db()).execute({
         sql: "SELECT data FROM approvals WHERE status = ? ORDER BY requested_at DESC LIMIT ?",
@@ -336,7 +493,7 @@ export async function listApprovals(status?: PendingApproval["status"], limit = 
   return rows.rows.map((r) => JSON.parse(String(r.data)) as PendingApproval);
 }
 
-// ── schedules (module I rows) ───────────────────────────────────────────
+// ── schedules & durable occurrences (Module I) ──────────────────────────
 
 export async function saveScheduleRow(schedule: ScheduleRecord): Promise<void> {
   await (await db()).execute({
@@ -360,7 +517,154 @@ export async function deleteScheduleRow(id: string): Promise<void> {
   await (await db()).execute({ sql: "DELETE FROM schedules WHERE id = ?", args: [id] });
 }
 
-// ── audit log (append-only; module G reads it, nothing ever updates it) ─
+/** Atomically claim one schedule occurrence key. Returns false if already claimed (prevents duplicates). */
+export async function claimScheduleOccurrence(
+  occurrenceKey: string,
+  scheduleId: string,
+  scheduledFor: string,
+  status: ScheduleOccurrenceRecord["status"] = "triggered",
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const res = await (await db()).execute({
+    sql: `INSERT OR IGNORE INTO schedule_occurrences (occurrence_key, schedule_id, scheduled_for, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+    args: [occurrenceKey, scheduleId, scheduledFor, status, now, now],
+  });
+  return (res.rowsAffected ?? 0) === 1;
+}
+
+export async function updateScheduleOccurrence(
+  occurrenceKey: string,
+  patch: { runId?: string; status?: ScheduleOccurrenceRecord["status"] },
+): Promise<void> {
+  const now = new Date().toISOString();
+  if (patch.runId !== undefined && patch.status !== undefined) {
+    await (await db()).execute({
+      sql: "UPDATE schedule_occurrences SET run_id = ?, status = ?, updated_at = ? WHERE occurrence_key = ?",
+      args: [patch.runId, patch.status, now, occurrenceKey],
+    });
+  } else if (patch.status !== undefined) {
+    await (await db()).execute({
+      sql: "UPDATE schedule_occurrences SET status = ?, updated_at = ? WHERE occurrence_key = ?",
+      args: [patch.status, now, occurrenceKey],
+    });
+  } else if (patch.runId !== undefined) {
+    await (await db()).execute({
+      sql: "UPDATE schedule_occurrences SET run_id = ?, updated_at = ? WHERE occurrence_key = ?",
+      args: [patch.runId, now, occurrenceKey],
+    });
+  }
+}
+
+export async function listScheduleOccurrences(scheduleId?: string, limit = 100): Promise<ScheduleOccurrenceRecord[]> {
+  const rows = scheduleId
+    ? await (await db()).execute({
+        sql: "SELECT occurrence_key, schedule_id, scheduled_for, run_id, status, created_at, updated_at FROM schedule_occurrences WHERE schedule_id = ? ORDER BY created_at DESC LIMIT ?",
+        args: [scheduleId, limit],
+      })
+    : await (await db()).execute({
+        sql: "SELECT occurrence_key, schedule_id, scheduled_for, run_id, status, created_at, updated_at FROM schedule_occurrences ORDER BY created_at DESC LIMIT ?",
+        args: [limit],
+      });
+  return rows.rows.map((r) => ({
+    occurrenceKey: String(r.occurrence_key),
+    scheduleId: String(r.schedule_id),
+    scheduledFor: String(r.scheduled_for),
+    runId: r.run_id ? String(r.run_id) : undefined,
+    status: String(r.status) as ScheduleOccurrenceRecord["status"],
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+// ── integration verification checks (Module H) ──────────────────────────
+
+export interface IntegrationCheckRecord {
+  id: string;
+  verificationState: IntegrationVerificationState;
+  checkedAt: string;
+  lastVerifiedAt?: string;
+  detail?: string;
+  lastError?: string;
+  latencyMs?: number;
+}
+
+export async function saveIntegrationCheck(record: IntegrationCheckRecord): Promise<void> {
+  await (await db()).execute({
+    sql: `INSERT INTO integration_checks (id, status, checked_at, data) VALUES (?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET status = excluded.status, checked_at = excluded.checked_at, data = excluded.data`,
+    args: [record.id, record.verificationState, record.checkedAt, JSON.stringify(record)],
+  });
+}
+
+export async function listIntegrationChecks(): Promise<Map<string, IntegrationCheckRecord>> {
+  const rows = await (await db()).execute("SELECT data FROM integration_checks");
+  const out = new Map<string, IntegrationCheckRecord>();
+  for (const r of rows.rows) {
+    const rec = JSON.parse(String(r.data)) as IntegrationCheckRecord;
+    out.set(rec.id, rec);
+  }
+  return out;
+}
+
+// ── idempotency keys (Module D external writes) ─────────────────────────
+
+export interface IdempotencyRecord {
+  key: string;
+  tool: string;
+  status: "in_flight" | "succeeded" | "failed" | "ambiguous";
+  resultJson?: string;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function claimIdempotencyKey(key: string, tool: string): Promise<{ acquired: boolean; existing?: IdempotencyRecord }> {
+  const now = new Date().toISOString();
+  const res = await (await db()).execute({
+    sql: `INSERT OR IGNORE INTO idempotency_keys (key, tool, status, created_at, updated_at) VALUES (?, ?, 'in_flight', ?, ?)`,
+    args: [key, tool, now, now],
+  });
+  if ((res.rowsAffected ?? 0) === 1) return { acquired: true };
+  const row = await (await db()).execute({
+    sql: "SELECT key, tool, status, result_json, error, created_at, updated_at FROM idempotency_keys WHERE key = ?",
+    args: [key],
+  });
+  const r = row.rows[0];
+  return {
+    acquired: false,
+    existing: r
+      ? {
+          key: String(r.key),
+          tool: String(r.tool),
+          status: String(r.status) as IdempotencyRecord["status"],
+          resultJson: r.result_json ? String(r.result_json) : undefined,
+          error: r.error ? String(r.error) : undefined,
+          createdAt: String(r.created_at),
+          updatedAt: String(r.updated_at),
+        }
+      : undefined,
+  };
+}
+
+export async function finishIdempotencyKey(
+  key: string,
+  status: "succeeded" | "failed" | "ambiguous",
+  payload?: { result?: unknown; error?: string },
+): Promise<void> {
+  await (await db()).execute({
+    sql: "UPDATE idempotency_keys SET status = ?, result_json = ?, error = ?, updated_at = ? WHERE key = ?",
+    args: [
+      status,
+      payload?.result !== undefined ? JSON.stringify(payload.result).slice(0, 20_000) : null,
+      payload?.error ?? null,
+      new Date().toISOString(),
+      key,
+    ],
+  });
+}
+
+// ── audit log (append-only; Module G) ───────────────────────────────────
 
 export interface AuditEntry {
   at: string;
@@ -368,6 +672,11 @@ export interface AuditEntry {
   action: string;
   target?: string;
   argsPreview?: string;
+  argsHash?: string;
+  approvalId?: string;
+  runId?: string;
+  taskId?: string;
+  attemptId?: string;
   decision: string;
   decidedBy: string;
   result: string;
@@ -388,7 +697,7 @@ export async function listAudit(limit = 200): Promise<AuditEntry[]> {
   return rows.rows.map((r) => JSON.parse(String(r.data)) as AuditEntry);
 }
 
-// ── usage events (token + cost tracking per message/bot/run/task) ───────
+// ── usage events (measured tokens, latency, fallback, estimated cost) ───
 
 export interface UsageEvent {
   id: string;
@@ -400,14 +709,20 @@ export interface UsageEvent {
   provider: string;
   inputTokens: number;
   outputTokens: number;
+  /** null when pricing is unknown — never coerced to 0 for hosted models. */
   costUsd: number | null;
+  latencyMs?: number | null;
+  fallbackUsed?: boolean;
+  fallbackFrom?: string;
+  error?: string;
   createdAt: string;
 }
 
 export async function saveUsageEvent(event: UsageEvent): Promise<void> {
   await (await db()).execute({
-    sql: `INSERT INTO usage_events (id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO usage_events
+          (id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       event.id,
       event.conversationId ?? null,
@@ -419,63 +734,153 @@ export async function saveUsageEvent(event: UsageEvent): Promise<void> {
       event.inputTokens,
       event.outputTokens,
       event.costUsd,
+      event.latencyMs ?? null,
+      event.fallbackUsed ? 1 : 0,
+      event.fallbackFrom ?? null,
+      event.error ?? null,
       event.createdAt,
     ],
   });
 }
 
+export interface UsageBucket {
+  inputTokens: number;
+  outputTokens: number;
+  /** Estimated USD across priced events only; null when every event in this bucket had unknown pricing. */
+  costUsd: number;
+  estimatedCostUsd: number | null;
+  pricedEvents: number;
+  unpricedEvents: number;
+  requests: number;
+  avgLatencyMs: number | null;
+  fallbacks: number;
+  errors: number;
+}
+
 export interface UsageSummary {
   inputTokens: number;
   outputTokens: number;
+  /** Sum across priced events (backward compatible field). Always inspect unpricedEvents / hasUnpricedUsage. */
   costUsd: number;
-  byProvider: Array<{ provider: string; inputTokens: number; outputTokens: number; costUsd: number }>;
-  byBot: Array<{ botId: string; inputTokens: number; outputTokens: number; costUsd: number }>;
-  byRun: Array<{ runId: string; inputTokens: number; outputTokens: number; costUsd: number }>;
+  estimatedCostUsd: number | null;
+  requests: number;
+  pricedEvents: number;
+  unpricedEvents: number;
+  hasUnpricedUsage: boolean;
+  avgLatencyMs: number | null;
+  fallbacks: number;
+  errors: number;
+  byProvider: Array<{ provider: string } & UsageBucket>;
+  byBot: Array<{ botId: string } & UsageBucket>;
+  byRun: Array<{ runId: string } & UsageBucket>;
+  recent: UsageEvent[];
 }
 
-/** Roll grouped rows into JS objects. `sqlKey` is the aliased SQL column, `jsKey` the output field. */
-function roll(rows: Array<Record<string, unknown>>, sqlKey: string, jsKey: string): Array<{ [k: string]: string | number }> {
-  return rows.map((r) => ({
-    [jsKey]: String(r[sqlKey]),
-    inputTokens: Number(r.input_tokens ?? 0),
-    outputTokens: Number(r.output_tokens ?? 0),
-    costUsd: Math.round(Number(r.cost ?? 0) * 1e6) / 1e6,
-  }));
+function roll(rows: Array<Record<string, unknown>>, sqlKey: string, jsKey: string): Array<Record<string, unknown>> {
+  return rows.map((r) => {
+    const pricedEvents = Number(r.priced_events ?? 0);
+    const unpricedEvents = Number(r.unpriced_events ?? 0);
+    const sumCost = Math.round(Number(r.cost ?? 0) * 1e6) / 1e6;
+    return {
+      [jsKey]: String(r[sqlKey] ?? "unknown"),
+      inputTokens: Number(r.input_tokens ?? 0),
+      outputTokens: Number(r.output_tokens ?? 0),
+      costUsd: sumCost,
+      estimatedCostUsd: pricedEvents > 0 ? sumCost : null,
+      pricedEvents,
+      unpricedEvents,
+      requests: Number(r.requests ?? 0),
+      avgLatencyMs: r.avg_latency !== null && r.avg_latency !== undefined ? Math.round(Number(r.avg_latency)) : null,
+      fallbacks: Number(r.fallbacks ?? 0),
+      errors: Number(r.errors ?? 0),
+    };
+  });
 }
 
-/** Token and cost rollups. One dimension of `group` may be null (whole-app view). */
+export async function runUsageTotals(runId: string): Promise<{ requests: number; tokens: number; estimatedCostUsd: number | null }> {
+  const rows = await (await db()).execute({
+    sql: `SELECT COUNT(*) AS requests,
+                 COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens,
+                 SUM(cost_usd) AS cost,
+                 SUM(CASE WHEN cost_usd IS NOT NULL THEN 1 ELSE 0 END) AS priced
+          FROM usage_events WHERE run_id = ?`,
+    args: [runId],
+  });
+  const r = rows.rows[0] ?? {};
+  const priced = Number(r.priced ?? 0);
+  return {
+    requests: Number(r.requests ?? 0),
+    tokens: Number(r.tokens ?? 0),
+    estimatedCostUsd: priced > 0 ? Math.round(Number(r.cost ?? 0) * 1e6) / 1e6 : null,
+  };
+}
+
 export async function usageSummary(since?: string): Promise<UsageSummary> {
   const client = await db();
   const where = since ? "WHERE created_at >= ?" : "";
   const args = since ? [since] : [];
-  const totals = await client.execute({
-    sql: `SELECT COALESCE(SUM(input_tokens),0) AS input_tokens, COALESCE(SUM(output_tokens),0) AS output_tokens,
-                 COALESCE(SUM(cost_usd),0) AS cost FROM usage_events ${where}`,
-    args,
-  });
+  const agg = `COUNT(*) AS requests,
+               COALESCE(SUM(input_tokens), 0) AS input_tokens,
+               COALESCE(SUM(output_tokens), 0) AS output_tokens,
+               COALESCE(SUM(cost_usd), 0) AS cost,
+               SUM(CASE WHEN cost_usd IS NOT NULL THEN 1 ELSE 0 END) AS priced_events,
+               SUM(CASE WHEN cost_usd IS NULL THEN 1 ELSE 0 END) AS unpriced_events,
+               AVG(latency_ms) AS avg_latency,
+               COALESCE(SUM(fallback_used), 0) AS fallbacks,
+               SUM(CASE WHEN error IS NOT NULL AND error != '' THEN 1 ELSE 0 END) AS errors`;
+  const totals = await client.execute({ sql: `SELECT ${agg} FROM usage_events ${where}`, args });
   const byProvider = await client.execute({
-    sql: `SELECT provider, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost
-          FROM usage_events ${where} GROUP BY provider ORDER BY cost DESC`,
+    sql: `SELECT provider, ${agg} FROM usage_events ${where} GROUP BY provider ORDER BY input_tokens + output_tokens DESC`,
     args,
   });
   const byBot = await client.execute({
-    sql: `SELECT bot_id, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost
-          FROM usage_events ${where} GROUP BY bot_id ORDER BY cost DESC`,
+    sql: `SELECT bot_id, ${agg} FROM usage_events ${where} GROUP BY bot_id ORDER BY input_tokens + output_tokens DESC`,
     args,
   });
   const byRun = await client.execute({
-    sql: `SELECT run_id, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost
-          FROM usage_events ${where ? `${where} AND run_id IS NOT NULL` : "WHERE run_id IS NOT NULL"} GROUP BY run_id ORDER BY created_at DESC LIMIT 100`,
+    sql: `SELECT run_id, ${agg} FROM usage_events ${where ? `${where} AND run_id IS NOT NULL` : "WHERE run_id IS NOT NULL"} GROUP BY run_id ORDER BY MAX(created_at) DESC LIMIT 100`,
+    args,
+  });
+  const recentRows = await client.execute({
+    sql: `SELECT id, conversation_id, run_id, task_id, bot_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, fallback_used, fallback_from, error, created_at
+          FROM usage_events ${where} ORDER BY created_at DESC LIMIT 50`,
     args,
   });
   const t = totals.rows[0] ?? {};
-  const num = (v: unknown) => Number(v ?? 0);
+  const pricedEvents = Number(t.priced_events ?? 0);
+  const unpricedEvents = Number(t.unpriced_events ?? 0);
+  const sumCost = Math.round(Number(t.cost ?? 0) * 1e6) / 1e6;
   return {
-    inputTokens: num(t.input_tokens),
-    outputTokens: num(t.output_tokens),
-    costUsd: Math.round(num(t.cost) * 1e6) / 1e6,
-    byProvider: roll(byProvider.rows as Array<Record<string, unknown>>, "provider", "provider") as UsageSummary["byProvider"],
-    byBot: roll(byBot.rows as Array<Record<string, unknown>>, "bot_id", "botId") as UsageSummary["byBot"],
-    byRun: roll(byRun.rows as Array<Record<string, unknown>>, "run_id", "runId") as UsageSummary["byRun"],
+    inputTokens: Number(t.input_tokens ?? 0),
+    outputTokens: Number(t.output_tokens ?? 0),
+    costUsd: sumCost,
+    estimatedCostUsd: pricedEvents > 0 ? sumCost : null,
+    requests: Number(t.requests ?? 0),
+    pricedEvents,
+    unpricedEvents,
+    hasUnpricedUsage: unpricedEvents > 0,
+    avgLatencyMs: t.avg_latency !== null && t.avg_latency !== undefined ? Math.round(Number(t.avg_latency)) : null,
+    fallbacks: Number(t.fallbacks ?? 0),
+    errors: Number(t.errors ?? 0),
+    byProvider: roll(byProvider.rows as Array<Record<string, unknown>>, "provider", "provider") as unknown as UsageSummary["byProvider"],
+    byBot: roll(byBot.rows as Array<Record<string, unknown>>, "bot_id", "botId") as unknown as UsageSummary["byBot"],
+    byRun: roll(byRun.rows as Array<Record<string, unknown>>, "run_id", "runId") as unknown as UsageSummary["byRun"],
+    recent: recentRows.rows.map((r) => ({
+      id: String(r.id),
+      conversationId: r.conversation_id ? String(r.conversation_id) : undefined,
+      runId: r.run_id ? String(r.run_id) : undefined,
+      taskId: r.task_id ? String(r.task_id) : undefined,
+      botId: r.bot_id ? String(r.bot_id) : undefined,
+      model: String(r.model),
+      provider: String(r.provider),
+      inputTokens: Number(r.input_tokens ?? 0),
+      outputTokens: Number(r.output_tokens ?? 0),
+      costUsd: r.cost_usd !== null && r.cost_usd !== undefined ? Number(r.cost_usd) : null,
+      latencyMs: r.latency_ms !== null && r.latency_ms !== undefined ? Number(r.latency_ms) : null,
+      fallbackUsed: Boolean(r.fallback_used),
+      fallbackFrom: r.fallback_from ? String(r.fallback_from) : undefined,
+      error: r.error ? String(r.error) : undefined,
+      createdAt: String(r.created_at),
+    })),
   };
 }

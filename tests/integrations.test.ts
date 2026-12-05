@@ -9,8 +9,21 @@ describe("integrations (module H)", () => {
     const statuses = integrationStatuses();
     const byId = new Map(statuses.map((s) => [s.id, s]));
     expect(byId.get("github")?.status).toBe("NOT_CONFIGURED"); // no token in tests
-    expect(byId.get("gmail")?.status).toBe("MOCK"); // honest mock labelling
-    expect(byId.get("mcp")?.status).toBe("LIVE"); // MCP is real when a server is added
+    expect(byId.get("github")?.verificationState).toBe("not_configured");
+    expect(byId.get("gmail")?.status).toBe("MOCK"); // honest mock/simulated labelling
+    expect(byId.get("gmail")?.verificationState).toBe("simulated");
+    // MCP is NOT_CONFIGURED when 0 servers are registered (never claims LIVE without verification!)
+    expect(byId.get("mcp")?.status).toBe("NOT_CONFIGURED");
+    expect(byId.get("mcp")?.verificationState).toBe("not_configured");
+    // Setting a token WITHOUT verification reports CONFIGURED_UNVERIFIED — never LIVE.
+    process.env.GITHUB_TOKEN = "test-placeholder-token";
+    try {
+      const withKey = new Map(integrationStatuses().map((s) => [s.id, s]));
+      expect(withKey.get("github")?.status).toBe("CONFIGURED_UNVERIFIED");
+      expect(withKey.get("github")?.verificationState).toBe("configured_unverified");
+    } finally {
+      delete process.env.GITHUB_TOKEN;
+    }
     // No token values leak into status output.
     expect(JSON.stringify(statuses)).not.toMatch(/ghp_|xoxb-/);
   });

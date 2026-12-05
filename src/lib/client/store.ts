@@ -165,6 +165,7 @@ function applyEvent(state: AppState, event: ServerEvent): AppState {
       return { ...state, liveViews };
     }
     case "connections-changed":
+    case "integrations-changed":
       return { ...state, connectionsVersion: state.connectionsVersion + 1 };
     case "runs-changed":
     case "tasks-changed":

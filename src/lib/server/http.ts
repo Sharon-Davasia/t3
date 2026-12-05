@@ -1,6 +1,7 @@
-import { InputError, boot } from "./service";
+import { AuthorizationError, ConflictError, InputError } from "./errors";
+import { boot } from "./service";
 
-/** Run a route body after boot; input mistakes become 400s with a readable message. */
+/** Run a route body after boot; typed domain errors map to semantic HTTP statuses. */
 export async function handle(fn: () => Promise<unknown>): Promise<Response> {
   try {
     await boot();
@@ -9,7 +10,13 @@ export async function handle(fn: () => Promise<unknown>): Promise<Response> {
     return Response.json(result ?? { ok: true });
   } catch (error) {
     if (error instanceof InputError) return Response.json({ error: error.message }, { status: 400 });
-    console.error("[opencrewbot]", error);
+    if (error instanceof AuthorizationError) {
+      return Response.json({ error: error.message, code: error.code, approvalId: error.approvalId }, { status: 403 });
+    }
+    if (error instanceof ConflictError) {
+      return Response.json({ error: error.message, code: error.code, currentRevision: error.currentRevision }, { status: 409 });
+    }
+    console.error("[nexora]", error);
     const message = error instanceof Error ? error.message : "Something went wrong.";
     return Response.json({ error: message }, { status: 500 });
   }

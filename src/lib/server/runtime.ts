@@ -1,16 +1,21 @@
-// The agent harness glue. Mastra's AgentController owns the agent loop,
-// sessions, thread history, tool approvals and ask-user suspensions. This file
-// gives each bot one controller, each conversation one session, and folds the
-// controller's events into the chat messages the UI renders.
+// Agent harness runtime glue (Mastra AgentController + Nexora governance).
+// - Wraps ALL connector AND sensitive built-in tools with `enforceWrapTools`
+//   (no external or mutating tool runs without a valid authorization decision
+//   and exact single-use argument-bound approval).
+// - Unifies Mastra in-chat approval cards with the central persisted Approval
+//   Centre so approving/rejecting from EITHER surface settles the same row.
+// - Propagates AbortSignal immediately into `session.abort()`.
+// - Records actual input/output tokens, wall-clock latency, fallback usage,
+//   and errors — never silently substituting mock output when live models fail.
 import { Agent } from "@mastra/core/agent";
 import { AgentController, type AgentControllerEvent, type Session } from "@mastra/core/agent-controller";
 import type { MastraBrowser } from "@mastra/core/browser";
 import { LibSQLStore } from "@mastra/libsql";
 import { Memory } from "@mastra/memory";
 import { randomUUID } from "node:crypto";
-import type { Bot, ChatMessage, ConversationId, Part, RouteNote } from "@/lib/shared/types";
+import type { Bot, BotModelConfig, ChatMessage, ConversationId, Part, RouteNote } from "@/lib/shared/types";
 import { MASTRA_DB_URL, OWNER_ID, isMock } from "./config";
-import { conversationGeneration, getBot, saveMessage, saveUsageEvent } from "./db";
+import { conversationGeneration, findApprovalByToolCall, getBot, saveMessage, saveUsageEvent } from "./db";
 import { publish } from "./bus";
 import { costUsd, costUsdFor, findModel } from "./models";
 import { modelChain, parseModelRef } from "./model-router";
@@ -19,32 +24,35 @@ import { announceLiveView, createSession, releaseSession } from "./browserbase";
 import { buildConnectorTools, connectionsVersion } from "./connectors";
 import { systemPrompt } from "./prompt";
 import { buildTools, toolCategory, toolLabel, toolPreview, toolSources } from "./tools";
-import { auditWrapTools } from "./permission-gate";
+import { enforceWrapTools, ensureChatApproval, resolveApproval } from "./permission-gate";
 
 // ── shared state that must survive Next.js hot reloads ─────────────────
 
+interface ActiveTurnMeta {
+  runId?: string;
+  taskId?: string;
+  attemptId?: string;
+  conversationId: string;
+  signal?: AbortSignal;
+  modelOverride?: BotModelConfig;
+}
+
 interface BotRuntime {
   signature: string;
-  /** The latest saved bot; the system prompt reads it on every model call. */
-  holder: { bot: Bot };
+  /** The latest saved bot; prompt + model chain + permission policy read it live. */
+  holder: { bot: Bot; turn?: ActiveTurnMeta };
   controller: AgentController;
   ready: Promise<void>;
-  /** Disconnects the bot's MCP servers. */
   closeConnectors: () => Promise<void>;
 }
 
 interface State {
   storage: LibSQLStore;
   runtimes: Map<string, BotRuntime>;
-  /** `${conversationId}|${botId}` → live session */
   sessions: Map<string, Session>;
-  /** `${conversationId}|${botId}` → tail of that bot's turn queue */
   chains: Map<string, Promise<unknown>>;
-  /** conversationId → bots with a turn in flight */
   running: Map<ConversationId, Set<string>>;
-  /** `${conversationId}|${botId}` → the turn currently folding events */
   folders: Map<string, TurnFolder>;
-  /** conversationId → bumped by Stop, so turns queued before it never start */
   stopEpoch: Map<ConversationId, number>;
 }
 
@@ -63,23 +71,17 @@ const key = (conversationId: ConversationId, botId: string) => `${conversationId
 
 // ── one controller per bot ──────────────────────────────────────────────
 
-/** Settings that need a new controller when they change. Persona text doesn't:
- * the system prompt is rebuilt from the latest bot on every model call. */
 async function signatureOf(bot: Bot): Promise<string> {
-  // The model isn't here: it's read from the latest bot on every call, so a
-  // model switch applies to the next reply without dropping any sessions.
-  // Connections are, along with a version that bumps when any app or server changes.
   return JSON.stringify({
     tools: bot.tools,
     approval: bot.approval,
+    allowList: bot.allowList ?? [],
     connections: bot.connections,
     connectionsVersion: bot.connections.length ? await connectionsVersion() : 0,
     mock: isMock(),
   });
 }
 
-/** A Browserbase cloud browser, reached over CDP. The session starts on the
- * bot's first browser action and is released when its controller closes. */
 async function createBrowser(bot: Bot): Promise<MastraBrowser | undefined> {
   if (!bot.tools.browser) return undefined;
   const { AgentBrowser } = await import("@mastra/agent-browser");
@@ -89,32 +91,45 @@ async function createBrowser(bot: Bot): Promise<MastraBrowser | undefined> {
     scope: "shared",
     onLaunch: () => announceLiveView(bot.id),
     onClose: () => releaseSession(bot.id),
-    // A screenshot comes back as an image, which text-only models can't read.
     excludeTools: model?.vision ? [] : ["browser_screenshot"],
   }) as unknown as MastraBrowser;
 }
 
 async function buildRuntime(bot: Bot): Promise<BotRuntime> {
-  const holder = { bot };
+  const holder: { bot: Bot; turn?: ActiveTurnMeta } = { bot };
   const memory = new Memory({ storage: state.storage, options: { lastMessages: 40 } });
   const builtIn = buildTools(bot);
   const connectors = await buildConnectorTools(bot, `bot-${bot.id}-${Date.now()}`);
   const capabilities = [...builtIn.capabilities, ...connectors.capabilities];
-  // Every real external call (MCP, Composio) passes through the audit log.
-  const gatedConnectors = auditWrapTools(connectors.tools, {
+
+  const owner = {
     botId: bot.id,
     botName: bot.name,
     level: bot.approval,
     allowList: bot.allowList,
-  });
+    getContext: () => ({
+      level: holder.bot.approval,
+      allowList: holder.bot.allowList,
+      runId: holder.turn?.runId,
+      taskId: holder.turn?.taskId,
+      attemptId: holder.turn?.attemptId,
+      conversationId: holder.turn?.conversationId,
+      signal: holder.turn?.signal,
+    }),
+  };
+
+  // Hard server-side authorization boundary across BOTH external connectors AND built-in tools.
+  const gatedConnectors = enforceWrapTools(connectors.tools, owner);
+  const gatedBuiltIn = enforceWrapTools(builtIn.tools, owner);
+
   const agent = new Agent({
     id: `bot-${bot.id}`,
     name: bot.name,
     instructions: () => systemPrompt(holder.bot, capabilities, builtIn.instructions),
-    // The chain is built from the latest bot on every call, so a model (or
-    // fallback) switch applies to the next reply without dropping sessions.
-    model: isMock() ? createMockModel(bot.name) : () => modelChain(holder.bot.modelConfig, holder.bot.model),
-    tools: { ...gatedConnectors, ...builtIn.tools },
+    model: isMock()
+      ? createMockModel(bot.name)
+      : () => modelChain(holder.turn?.modelOverride ?? holder.bot.modelConfig, holder.bot.model),
+    tools: { ...gatedConnectors, ...gatedBuiltIn },
     memory,
   });
   const browser = await createBrowser(bot);
@@ -168,22 +183,22 @@ async function runtimeFor(bot: Bot): Promise<BotRuntime> {
   return runtime;
 }
 
-async function sessionFor(bot: Bot, conversationId: ConversationId): Promise<Session> {
+async function sessionFor(bot: Bot, conversationId: ConversationId): Promise<{ session: Session; runtime: BotRuntime }> {
   const runtime = await runtimeFor(bot);
   const generation = await conversationGeneration(conversationId);
   const threadId = `${conversationId}:${bot.id}:${generation}`;
   const k = key(conversationId, bot.id);
   const cached = state.sessions.get(k);
-  if (cached && cached.thread.getId() === threadId) return cached;
+  if (cached && cached.thread.getId() === threadId) return { session: cached, runtime };
   const session = await runtime.controller.createSession({ resourceId: OWNER_ID, scope: conversationId, threadId });
   await session.permissions.setForCategory({ category: "read", policy: "allow" });
   await session.permissions.setForCategory({ category: "edit", policy: "allow" });
-  await session.permissions.setForCategory({ category: "other", policy: "allow" });
-  // Connected apps and MCP servers act on real accounts: ask first unless the bot has full access.
+  // Unknown / "other" tools fail closed to ask unless full access (enforced again inside enforceWrapTools).
+  await session.permissions.setForCategory({ category: "other", policy: bot.approval === "full" ? "allow" : "ask" });
   await session.permissions.setForCategory({ category: "mcp", policy: bot.approval === "full" ? "allow" : "ask" });
   await session.permissions.setForCategory({ category: "execute", policy: bot.approval === "full" ? "allow" : "ask" });
   state.sessions.set(k, session);
-  return session;
+  return { session, runtime };
 }
 
 // ── running state ──────────────────────────────────────────────────────
@@ -197,7 +212,6 @@ function setRunning(conversationId: ConversationId, botId: string, on: boolean) 
   publish({ type: "running", conversationId, botIds: [...bots] });
 }
 
-/** Changes whenever Stop is pressed in this conversation. */
 export function stopEpochOf(conversationId: ConversationId): number {
   return state.stopEpoch.get(conversationId) ?? 0;
 }
@@ -215,15 +229,28 @@ class TurnFolder {
   private toolPart = new Map<string, number>();
   private input = 0;
   private output = 0;
+  private readonly startedAtMs = Date.now();
   private resolveDone!: (m: ChatMessage) => void;
   readonly done = new Promise<ChatMessage>((r) => (this.resolveDone = r));
   finished = false;
+  private readonly bot: Bot;
   private readonly runId?: string;
   private readonly taskId?: string;
+  private readonly attemptId?: string;
 
-  constructor(conversationId: ConversationId, bot: Bot, route?: RouteNote, runId?: string, taskId?: string) {
+  constructor(
+    conversationId: ConversationId,
+    bot: Bot,
+    route?: RouteNote,
+    runId?: string,
+    taskId?: string,
+    attemptId?: string,
+    primaryModel?: string,
+  ) {
+    this.bot = bot;
     this.runId = runId;
     this.taskId = taskId;
+    this.attemptId = attemptId;
     this.message = {
       id: randomUUID(),
       conversationId,
@@ -232,7 +259,7 @@ class TurnFolder {
       createdAt: new Date().toISOString(),
       status: "streaming",
       parts: [],
-      model: isMock() ? "mock" : (bot.modelConfig?.primary || bot.model),
+      model: isMock() ? "mock" : (primaryModel || bot.modelConfig?.primary || bot.model),
       route,
     };
   }
@@ -246,7 +273,6 @@ class TurnFolder {
     const index = kind === "text" ? this.textPart : this.reasoningPart;
     let i = index.get(sourceId);
     const last = this.message.parts.length - 1;
-    // Start a new part when another part (a tool call) came in between.
     if (i === undefined || i !== last) {
       this.message.parts.push({ kind, text: "" });
       i = this.message.parts.length - 1;
@@ -294,6 +320,28 @@ class TurnFolder {
           part = this.tool(event.toolCallId);
         }
         part!.status = "awaiting-approval";
+        // Persist a unified, argument-bound PendingApproval in SQLite so the
+        // Approval Centre and the chat approval card control the exact same decision.
+        void ensureChatApproval({
+          botId: this.bot.id,
+          botName: this.bot.name,
+          tool: event.toolName,
+          args: event.args,
+          level: this.bot.approval,
+          allowList: this.bot.allowList,
+          conversationId: this.message.conversationId,
+          toolCallId: event.toolCallId,
+          runId: this.runId,
+          taskId: this.taskId,
+          attemptId: this.attemptId,
+        })
+          .then((approval) => {
+            if (part) {
+              part.approvalId = approval.id;
+              this.emit(true);
+            }
+          })
+          .catch(() => {});
         this.emit(true);
         break;
       }
@@ -303,7 +351,7 @@ class TurnFolder {
         this.message.parts.push({
           kind: "question",
           toolCallId: event.toolCallId,
-          question: payload.question ?? String((event.args as { question?: string })?.question ?? "The bot has a question."),
+          question: payload.question ?? String((event.args as { question?: string })?.question ?? "The agent has a question."),
           options: payload.options ?? [],
         });
         this.emit(true);
@@ -319,7 +367,7 @@ class TurnFolder {
         break;
       }
       case "usage_update": {
-        const u = event.usage as { promptTokens?: number; completionTokens?: number };
+        const u = event.usage as { promptTokens?: number; completionTokens?: number; modelId?: string };
         this.input += u.promptTokens ?? 0;
         this.output += u.completionTokens ?? 0;
         break;
@@ -348,6 +396,7 @@ class TurnFolder {
   async finish(status: ChatMessage["status"], error?: string) {
     if (this.finished) return;
     this.finished = true;
+    const latencyMs = Math.max(0, Date.now() - this.startedAtMs);
     if (error) this.message.error = error;
     if (this.message.error && status === "done" && !this.message.parts.some((p) => p.kind === "text" && p.text.trim())) {
       status = "error";
@@ -363,8 +412,7 @@ class TurnFolder {
       const model = await findModel(ref);
       const catalogCost = costUsd(model, this.input, this.output);
       const cost = catalogCost ?? costUsdFor(ref, this.input, this.output);
-      this.message.usage = { input: this.input, output: this.output, costUsd: cost };
-      // Durable rollup row for per-task / per-run / per-provider cost reports.
+      this.message.usage = { input: this.input, output: this.output, costUsd: cost, latencyMs };
       await saveUsageEvent({
         id: this.message.id,
         conversationId: this.message.conversationId,
@@ -376,10 +424,27 @@ class TurnFolder {
         inputTokens: this.input,
         outputTokens: this.output,
         costUsd: cost,
+        latencyMs,
+        error: status === "error" ? this.message.error : undefined,
         createdAt: new Date().toISOString(),
       }).catch(() => {});
     } else {
-      this.message.usage = { input: this.input, output: this.output, costUsd: null };
+      this.message.usage = { input: this.input, output: this.output, costUsd: null, latencyMs };
+      await saveUsageEvent({
+        id: this.message.id,
+        conversationId: this.message.conversationId,
+        runId: this.runId,
+        taskId: this.taskId,
+        botId: this.message.botId,
+        model: "mock/mock-model",
+        provider: "mock",
+        inputTokens: this.input,
+        outputTokens: this.output,
+        costUsd: null,
+        latencyMs,
+        error: status === "error" ? this.message.error : undefined,
+        createdAt: new Date().toISOString(),
+      }).catch(() => {});
     }
     await saveMessage(this.message);
     publish({ type: "message", message: this.message });
@@ -392,25 +457,28 @@ class TurnFolder {
 export interface TurnRequest {
   bot: Bot;
   conversationId: ConversationId;
-  /** What the bot receives: the person's words, or a room's catch-up text. */
   content: string;
   route?: RouteNote;
-  /** Collaboration typing for room hand-offs (module C). */
   collab?: ChatMessage["collab"];
-  /** Set when this turn belongs to an orchestrated run/task, for cost rollups. */
   runId?: string;
   taskId?: string;
+  attemptId?: string;
+  signal?: AbortSignal;
+  modelOverride?: BotModelConfig;
 }
 
-/** Queue one turn for one bot in one conversation and resolve with its reply,
- * or null when Stop cancelled it before it started. */
 export function runTurn(request: TurnRequest): Promise<ChatMessage | null> {
+  if (request.signal?.aborted) return Promise.resolve(null);
   const k = key(request.conversationId, request.bot.id);
   const epoch = state.stopEpoch.get(request.conversationId) ?? 0;
   const previous = state.chains.get(k) ?? Promise.resolve();
   const next = previous
     .catch(() => {})
-    .then(() => ((state.stopEpoch.get(request.conversationId) ?? 0) === epoch ? executeTurn(request) : null));
+    .then(() => {
+      if (request.signal?.aborted) return null;
+      if ((state.stopEpoch.get(request.conversationId) ?? 0) !== epoch) return null;
+      return executeTurn(request);
+    });
   state.chains.set(k, next);
   void next.finally(() => {
     if (state.chains.get(k) === next) state.chains.delete(k);
@@ -418,10 +486,21 @@ export function runTurn(request: TurnRequest): Promise<ChatMessage | null> {
   return next;
 }
 
-async function executeTurn({ bot, conversationId, content, route, collab, runId, taskId }: TurnRequest): Promise<ChatMessage> {
+async function executeTurn({
+  bot,
+  conversationId,
+  content,
+  route,
+  collab,
+  runId,
+  taskId,
+  attemptId,
+  signal,
+  modelOverride,
+}: TurnRequest): Promise<ChatMessage> {
   const latest = (await getBot(bot.id)) ?? bot;
   const k = key(conversationId, latest.id);
-  const folder = new TurnFolder(conversationId, latest, route, runId, taskId);
+  const folder = new TurnFolder(conversationId, latest, route, runId, taskId, attemptId, modelOverride?.primary);
   if (collab) folder.message.collab = collab;
   setRunning(conversationId, latest.id, true);
   state.folders.set(k, folder);
@@ -429,34 +508,78 @@ async function executeTurn({ bot, conversationId, content, route, collab, runId,
   publish({ type: "message", message: folder.message });
 
   let unsubscribe: (() => void) | undefined;
+  let onAbort: (() => void) | undefined;
+  let runtimeRef: BotRuntime | undefined;
   try {
-    const session = await sessionFor(latest, conversationId);
+    const { session, runtime } = await sessionFor(latest, conversationId);
+    runtimeRef = runtime;
+    runtime.holder.turn = { runId, taskId, attemptId, conversationId, signal, modelOverride };
+
+    if (signal) {
+      onAbort = () => {
+        try {
+          session.abort();
+        } catch {
+          // ignore
+        }
+        if (!folder.finished) void folder.finish("stopped", "Cancelled via AbortSignal.");
+      };
+      if (signal.aborted) {
+        onAbort();
+        return await folder.done;
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+
     unsubscribe = session.subscribe((event) => folder.handle(event));
     await session.sendMessage({ content });
-    // The run settled. If no terminal event reached us and nothing waits on the
-    // person, close the turn here so it never hangs as "streaming".
     if (!folder.finished && !folder.waitingOnPerson()) await folder.finish("done");
     return await folder.done;
   } catch (error) {
-    await folder.finish("error", error instanceof Error ? error.message : String(error));
+    await folder.finish(signal?.aborted ? "stopped" : "error", error instanceof Error ? error.message : String(error));
     return folder.message;
   } finally {
+    if (signal && onAbort) signal.removeEventListener("abort", onAbort);
     unsubscribe?.();
+    if (runtimeRef && runtimeRef.holder.turn?.attemptId === attemptId && runtimeRef.holder.turn?.conversationId === conversationId) {
+      runtimeRef.holder.turn = undefined;
+    }
     if (state.folders.get(k) === folder) state.folders.delete(k);
     setRunning(conversationId, latest.id, false);
   }
 }
 
-export async function respondToApproval(conversationId: ConversationId, botId: string, toolCallId: string, approve: boolean) {
+/** Resolve an in-chat tool approval card AND synchronize the unified persisted PendingApproval row. */
+export async function respondToApproval(
+  conversationId: ConversationId,
+  botId: string,
+  toolCallId: string,
+  approve: boolean,
+  decidedBy = "the person",
+  reason?: string,
+  options?: { skipDbResolve?: boolean },
+) {
+  if (!options?.skipDbResolve) {
+    const linked = await findApprovalByToolCall(conversationId, toolCallId);
+    if (linked && linked.status === "pending") {
+      const resolved = await resolveApproval(linked.id, approve, decidedBy, reason);
+      if (!resolved) {
+        throw new Error("That approval was already resolved or expired.");
+      }
+    }
+  }
   const session = state.sessions.get(key(conversationId, botId));
-  if (!session) throw new Error("That request is no longer waiting. The bot may have restarted.");
+  if (!session) {
+    if (options?.skipDbResolve) return; // Resolved via Approval Centre after restart — DB decision stands.
+    throw new Error("That request is no longer active in memory (the server may have restarted).");
+  }
   await session.respondToToolApproval({ toolCallId, decision: approve ? "approve" : "decline" });
 }
 
 export async function answerQuestion(conversationId: ConversationId, botId: string, toolCallId: string, answer: string) {
   const k = key(conversationId, botId);
   const session = state.sessions.get(k);
-  if (!session) throw new Error("That question is no longer waiting. The bot may have restarted.");
+  if (!session) throw new Error("That question is no longer waiting. The agent may have restarted.");
   state.folders.get(k)?.answer(toolCallId, answer);
   await session.respondToToolSuspension({ toolCallId, resumeData: answer });
 }
@@ -471,17 +594,14 @@ export async function stopConversation(conversationId: ConversationId) {
     } catch {
       // nothing running
     }
-    // A run parked on an approval or question has no live stream to abort.
     if (folder && !folder.finished) await folder.finish("stopped");
   }
 }
 
-/** Forget a bot's controller, e.g. after it's deleted or its settings change. */
 export async function resetBot(botId: string) {
   if (!isBotBusy(botId)) await dropRuntime(botId);
 }
 
-/** Drop cached sessions so the next turn starts a fresh model-side thread. */
 export function forgetConversation(conversationId: ConversationId) {
   for (const k of [...state.sessions.keys()]) if (k.startsWith(`${conversationId}|`)) state.sessions.delete(k);
 }

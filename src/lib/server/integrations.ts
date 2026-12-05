@@ -1,66 +1,352 @@
-// Direct integrations (PRD module H): GitHub, Notion and Slack called for
-// real over HTTPS with tokens from env. Read-only lookups flow freely; anything
-// that changes something outside this machine goes through the permission
-// gate (session approval cards) and the audit log. MCP servers and Composio
-// apps remain the other real paths (see docs/LIVE_VS_MOCK.md).
+// Direct integrations (Module H): GitHub, Notion, MCP, Slack, Composio, Gmail.
+//
+// Honesty guarantee: NEVER displays "LIVE" merely because an env key exists.
+// Every integration tracks granular verificationState:
+//   not_configured | configured_unverified | connected_verified |
+//   auth_failed | rate_limited | unavailable | simulated
+// Real connectivity checks persist in SQLite (`integration_checks`) with
+// timestamp, latency and diagnostics. Every mutating action passes through the
+// central server-side permission gate (`executeAuthorized` / `enforceWrapTools`).
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import type { ToolsInput } from "@mastra/core/agent";
-import type { IntegrationStatus } from "@/lib/shared/types";
+import type { IntegrationStatus, IntegrationStatusBadge, IntegrationVerificationState } from "@/lib/shared/types";
+import { listIntegrationChecks, saveIntegrationCheck, type IntegrationCheckRecord } from "./db";
+import { publish } from "./bus";
 
 export type { IntegrationStatus };
 
-// ── status registry (FR-H2) ─────────────────────────────────────────────
+function stateToBadge(state: IntegrationVerificationState): IntegrationStatusBadge {
+  switch (state) {
+    case "connected_verified":
+      return "LIVE";
+    case "configured_unverified":
+      return "CONFIGURED_UNVERIFIED";
+    case "not_configured":
+      return "NOT_CONFIGURED";
+    case "auth_failed":
+      return "AUTH_FAILED";
+    case "rate_limited":
+      return "RATE_LIMITED";
+    case "unavailable":
+      return "UNAVAILABLE";
+    case "simulated":
+      return "MOCK";
+  }
+}
 
-export function integrationStatuses(): IntegrationStatus[] {
+function buildStatus(
+  id: IntegrationStatus["id"],
+  label: string,
+  configured: boolean,
+  envKeys: string[],
+  abilities: string[],
+  check?: IntegrationCheckRecord,
+  options?: { simulatedWhenUnconfigured?: boolean; codeImplemented?: boolean; unconfiguredDetail?: string },
+): IntegrationStatus {
+  let state: IntegrationVerificationState;
+  if (!configured) {
+    state = options?.simulatedWhenUnconfigured ? "simulated" : "not_configured";
+  } else if (check) {
+    state = check.verificationState;
+  } else {
+    // Key/config exists, but NO real connectivity check has succeeded yet.
+    state = "configured_unverified";
+  }
+  return {
+    id,
+    label,
+    status: stateToBadge(state),
+    verificationState: state,
+    codeImplemented: options?.codeImplemented ?? true,
+    envKeys,
+    abilities,
+    lastCheckedAt: configured ? check?.checkedAt : undefined,
+    lastVerifiedAt: configured ? check?.lastVerifiedAt : undefined,
+    detail: configured
+      ? (check?.detail ?? "Credentials detected in environment — run Verify to confirm live connectivity.")
+      : options?.unconfiguredDetail,
+    lastError: configured ? check?.lastError : undefined,
+    latencyMs: configured ? check?.latencyMs : undefined,
+  };
+}
+
+/** Synchronous snapshot (no DB check hydration). Marks configured integrations
+ * strictly as CONFIGURED_UNVERIFIED — never LIVE solely from env keys. */
+export function integrationStatuses(checks?: Map<string, IntegrationCheckRecord>, mcpServerCount = 0): IntegrationStatus[] {
   const github = Boolean(process.env.GITHUB_TOKEN);
   const notion = Boolean(process.env.NOTION_TOKEN);
   const slack = Boolean(process.env.SLACK_BOT_TOKEN);
   const composio = Boolean(process.env.COMPOSIO_API_KEY);
+  const mcpConfigured = mcpServerCount > 0 || Boolean(checks?.get("mcp")?.lastVerifiedAt);
+
   return [
-    {
-      id: "github",
-      label: "GitHub",
-      status: github ? "LIVE" : "NOT_CONFIGURED",
-      envKeys: ["GITHUB_TOKEN"],
-      abilities: ["Read repository files, metadata and issues", "Create an issue (asks first)"],
-    },
-    {
-      id: "notion",
-      label: "Notion",
-      status: notion ? "LIVE" : "NOT_CONFIGURED",
-      envKeys: ["NOTION_TOKEN"],
-      abilities: ["Search pages and databases", "Read page content", "Comment on a page (asks first)"],
-    },
-    {
-      id: "slack",
-      label: "Slack",
-      status: slack ? "LIVE" : "NOT_CONFIGURED",
-      envKeys: ["SLACK_BOT_TOKEN"],
-      abilities: ["List channels", "Post a message (asks first)"],
-    },
-    {
-      id: "mcp",
-      label: "MCP servers (any remote server)",
-      status: "LIVE",
-      envKeys: [],
-      abilities: ["Add any MCP server by URL + token; its tools appear per bot"],
-    },
-    {
-      id: "composio",
-      label: "Composio connected apps",
-      status: composio ? "LIVE" : "NOT_CONFIGURED",
-      envKeys: ["COMPOSIO_API_KEY"],
-      abilities: ["Slack, GitHub, Gmail, Notion and 1,000+ more via Composio OAuth"],
-    },
-    {
-      id: "gmail",
-      label: "Gmail",
-      status: composio ? "LIVE" : "MOCK",
-      envKeys: composio ? ["COMPOSIO_API_KEY"] : [],
-      abilities: composio ? ["Read and draft Gmail through Composio"] : ["No mock tool is shipped; connect Composio for real Gmail"],
-    },
+    buildStatus(
+      "github",
+      "GitHub",
+      github,
+      ["GITHUB_TOKEN"],
+      [
+        "Inspect repository metadata & branch structure",
+        "List repository files and read source files",
+        "Retrieve open/closed issues",
+        "Create an issue (approval-gated)",
+      ],
+      checks?.get("github"),
+      { unconfiguredDetail: "Set GITHUB_TOKEN to inspect private repos or run authenticated checks (public reads may still be rate-limited)." },
+    ),
+    buildStatus(
+      "notion",
+      "Notion",
+      notion,
+      ["NOTION_TOKEN", "NOTION_PAGE_ID (optional default)"],
+      [
+        "Search shared pages and databases",
+        "Read page block content",
+        "Append test note block (approval-gated)",
+        "Post a page comment (approval-gated)",
+      ],
+      checks?.get("notion"),
+      { unconfiguredDetail: "Set NOTION_TOKEN and share a disposable target page with the integration." },
+    ),
+    buildStatus(
+      "mcp",
+      "MCP Servers (stdio & HTTP)",
+      mcpConfigured,
+      [],
+      [
+        "Dynamic tool discovery via @mastra/mcp",
+        "Bounded local stdio filesystem server (explicitly permitted directories only)",
+        "Remote HTTPS streamable-HTTP MCP servers with bearer auth",
+        "Approval-gated execution for all mutating or unclassified MCP tools",
+      ],
+      checks?.get("mcp"),
+      { unconfiguredDetail: "No MCP server registered yet. Add a bounded local stdio filesystem server or HTTPS endpoint and run Test." },
+    ),
+    buildStatus(
+      "slack",
+      "Slack (optional)",
+      slack,
+      ["SLACK_BOT_TOKEN"],
+      ["List visible channels", "Post a channel message (approval-gated)"],
+      checks?.get("slack"),
+      { unconfiguredDetail: "Optional integration. Set SLACK_BOT_TOKEN to enable." },
+    ),
+    buildStatus(
+      "composio",
+      "Composio Connected Apps (optional)",
+      composio,
+      ["COMPOSIO_API_KEY"],
+      ["OAuth access to Slack, GitHub, Gmail, Notion and 1,000+ toolkits (approval-gated)"],
+      checks?.get("composio"),
+      { unconfiguredDetail: "Optional integration. Set COMPOSIO_API_KEY to connect OAuth apps." },
+    ),
+    buildStatus(
+      "gmail",
+      "Gmail (via Composio)",
+      composio,
+      composio ? ["COMPOSIO_API_KEY"] : [],
+      composio ? ["Read and draft Gmail via Composio (approval-gated)"] : ["No standalone Gmail tool shipped; connect Composio for live Gmail"],
+      composio ? checks?.get("composio") : undefined,
+      {
+        simulatedWhenUnconfigured: true,
+        codeImplemented: composio,
+        unconfiguredDetail: "Email drafting works locally via the Email Drafting skill; live Gmail requires Composio.",
+      },
+    ),
   ];
+}
+
+/** Hydrated integration statuses including persisted last verification checks and registered MCP count. */
+export async function integrationStatusesAsync(): Promise<IntegrationStatus[]> {
+  const { listServers } = await import("./mcp-servers");
+  const [checks, servers] = await Promise.all([listIntegrationChecks(), listServers()]);
+  return integrationStatuses(checks, servers.length);
+}
+
+/** Run a genuine, read-only connectivity verification check for an integration
+ * and persist the verified/failed state (never leaks secrets or writes externally). */
+export async function verifyIntegration(id: IntegrationStatus["id"]): Promise<IntegrationStatus> {
+  const checkedAt = new Date().toISOString();
+  const prev = (await listIntegrationChecks()).get(id);
+  const saveAndReturn = async (record: IntegrationCheckRecord) => {
+    await saveIntegrationCheck(record);
+    publish({ type: "integrations-changed" });
+    const all = await integrationStatusesAsync();
+    return all.find((s) => s.id === id)!;
+  };
+
+  if (id === "github") {
+    const token = process.env.GITHUB_TOKEN ?? "";
+    if (!token) {
+      return (await integrationStatusesAsync()).find((s) => s.id === "github")!;
+    }
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${GITHUB_API}/rate_limit`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "Nexora-OpenCrewBot/2.0" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const latencyMs = Date.now() - t0;
+      if (res.status === 401 || res.status === 403) {
+        return saveAndReturn({ id, verificationState: "auth_failed", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: `GitHub HTTP ${res.status} — token rejected or lacks permission.` });
+      }
+      if (res.status === 429) {
+        return saveAndReturn({ id, verificationState: "rate_limited", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: "GitHub HTTP 429 — rate limit exceeded." });
+      }
+      if (!res.ok) {
+        return saveAndReturn({ id, verificationState: "unavailable", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: `GitHub HTTP ${res.status} ${res.statusText}` });
+      }
+      const data = (await res.json()) as { resources?: { core?: { remaining?: number; limit?: number } } };
+      const rem = data.resources?.core?.remaining;
+      const lim = data.resources?.core?.limit;
+      return saveAndReturn({
+        id,
+        verificationState: "connected_verified",
+        checkedAt,
+        lastVerifiedAt: checkedAt,
+        latencyMs,
+        detail: rem !== undefined && lim !== undefined ? `Verified via /rate_limit (${rem}/${lim} core requests remaining).` : "Verified against api.github.com.",
+      });
+    } catch (err) {
+      return saveAndReturn({
+        id,
+        verificationState: "unavailable",
+        checkedAt,
+        lastVerifiedAt: prev?.lastVerifiedAt,
+        latencyMs: Date.now() - t0,
+        lastError: err instanceof Error ? err.message.slice(0, 180) : String(err),
+      });
+    }
+  }
+
+  if (id === "notion") {
+    const token = process.env.NOTION_TOKEN ?? "";
+    if (!token) return (await integrationStatusesAsync()).find((s) => s.id === "notion")!;
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${NOTION_API}/users/me`, {
+        headers: { Authorization: `Bearer ${token}`, "Notion-Version": NOTION_VERSION, "User-Agent": "Nexora-OpenCrewBot/2.0" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const latencyMs = Date.now() - t0;
+      if (res.status === 401 || res.status === 403) {
+        return saveAndReturn({ id, verificationState: "auth_failed", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: `Notion HTTP ${res.status} — invalid integration token.` });
+      }
+      if (res.status === 429) {
+        return saveAndReturn({ id, verificationState: "rate_limited", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: "Notion HTTP 429 — rate limited." });
+      }
+      if (!res.ok) {
+        return saveAndReturn({ id, verificationState: "unavailable", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: `Notion HTTP ${res.status} ${res.statusText}` });
+      }
+      const me = (await res.json()) as { name?: string; type?: string };
+      return saveAndReturn({
+        id,
+        verificationState: "connected_verified",
+        checkedAt,
+        lastVerifiedAt: checkedAt,
+        latencyMs,
+        detail: `Verified Notion ${me.type ?? "bot"} integration (${me.name ?? "unnamed"}).`,
+      });
+    } catch (err) {
+      return saveAndReturn({
+        id,
+        verificationState: "unavailable",
+        checkedAt,
+        lastVerifiedAt: prev?.lastVerifiedAt,
+        latencyMs: Date.now() - t0,
+        lastError: err instanceof Error ? err.message.slice(0, 180) : String(err),
+      });
+    }
+  }
+
+  if (id === "slack") {
+    const token = process.env.SLACK_BOT_TOKEN ?? "";
+    if (!token) return (await integrationStatusesAsync()).find((s) => s.id === "slack")!;
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${SLACK_API}/auth.test`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const latencyMs = Date.now() - t0;
+      if (res.status === 429) {
+        return saveAndReturn({ id, verificationState: "rate_limited", checkedAt, lastVerifiedAt: prev?.lastVerifiedAt, latencyMs, lastError: "Slack HTTP 429 — rate limited." });
+      }
+      const data = (await res.json()) as { ok?: boolean; error?: string; team?: string };
+      if (!res.ok || !data.ok) {
+        return saveAndReturn({
+          id,
+          verificationState: data.error === "invalid_auth" || data.error === "token_revoked" ? "auth_failed" : "unavailable",
+          checkedAt,
+          lastVerifiedAt: prev?.lastVerifiedAt,
+          latencyMs,
+          lastError: `Slack auth.test failed: ${data.error ?? res.statusText}`,
+        });
+      }
+      return saveAndReturn({
+        id,
+        verificationState: "connected_verified",
+        checkedAt,
+        lastVerifiedAt: checkedAt,
+        latencyMs,
+        detail: `Verified Slack workspace (${data.team ?? "connected"}).`,
+      });
+    } catch (err) {
+      return saveAndReturn({
+        id,
+        verificationState: "unavailable",
+        checkedAt,
+        lastVerifiedAt: prev?.lastVerifiedAt,
+        latencyMs: Date.now() - t0,
+        lastError: err instanceof Error ? err.message.slice(0, 180) : String(err),
+      });
+    }
+  }
+
+  if (id === "mcp") {
+    const { listServers, testServer } = await import("./mcp-servers");
+    const servers = await listServers();
+    if (!servers.length) {
+      return (await integrationStatusesAsync()).find((s) => s.id === "mcp")!;
+    }
+    const t0 = Date.now();
+    let totalTools = 0;
+    const okServers: string[] = [];
+    const errors: string[] = [];
+    for (const s of servers) {
+      try {
+        const res = await testServer(s.id);
+        totalTools += res.tools;
+        okServers.push(`${s.name} (${res.tools})`);
+      } catch (err) {
+        errors.push(`${s.name}: ${err instanceof Error ? err.message.slice(0, 80) : String(err)}`);
+      }
+    }
+    const latencyMs = Date.now() - t0;
+    if (okServers.length > 0) {
+      return saveAndReturn({
+        id: "mcp",
+        verificationState: "connected_verified",
+        checkedAt,
+        lastVerifiedAt: checkedAt,
+        latencyMs,
+        detail: `Discovered ${totalTools} tool(s) across ${okServers.join(", ")}.`,
+        lastError: errors.length ? errors.join("; ") : undefined,
+      });
+    }
+    return saveAndReturn({
+      id: "mcp",
+      verificationState: "unavailable",
+      checkedAt,
+      lastVerifiedAt: prev?.lastVerifiedAt,
+      latencyMs,
+      lastError: errors.join("; ").slice(0, 220),
+    });
+  }
+
+  return (await integrationStatusesAsync()).find((s) => s.id === id)!;
 }
 
 // ── real tool factories ─────────────────────────────────────────────────
@@ -71,12 +357,10 @@ async function api<T>(url: string, token: string, init?: RequestInit): Promise<T
   const res = await fetch(url, {
     ...init,
     headers: {
-      // No token: public endpoints still work unauthenticated (an empty
-      // Bearer header would be rejected outright).
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json",
-      "User-Agent": "OpenCrewBot-2.0",
+      "User-Agent": "Nexora-OpenCrewBot/2.0",
       ...(init?.headers ?? {}),
     },
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -85,20 +369,63 @@ async function api<T>(url: string, token: string, init?: RequestInit): Promise<T
     const text = await res.text().catch(() => "");
     throw new Error(`${new URL(url).host} ${res.status}: ${text.slice(0, 300) || res.statusText}`);
   }
-  // 204s (some writes) have no body.
   return (res.status === 204 ? {} : ((await res.json()) as T)) as T;
 }
 
 export const GITHUB_API = "https://api.github.com";
+
+export async function githubInspectRepo(owner: string, repo: string, path = "") {
+  const token = process.env.GITHUB_TOKEN ?? "";
+  const [meta, issues, contents] = await Promise.all([
+    api<Record<string, unknown>>(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, token),
+    api<unknown[]>(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=open&per_page=15`, token),
+    api<unknown>(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeURI(path)}`, token),
+  ]);
+  return {
+    fullName: meta.full_name,
+    description: meta.description,
+    defaultBranch: meta.default_branch,
+    language: meta.language,
+    stars: meta.stargazers_count,
+    openIssues: meta.open_issues_count,
+    license: (meta.license as { spdx_id?: string } | null)?.spdx_id ?? null,
+    isFork: meta.fork,
+    accessedAt: new Date().toISOString(),
+    issues: (issues as Array<{ number: number; title: string; state: string; html_url: string; pull_request?: unknown }>)
+      .filter((i) => !i.pull_request)
+      .slice(0, 10)
+      .map((i) => ({ number: i.number, title: i.title, state: i.state, url: i.html_url })),
+    files: Array.isArray(contents)
+      ? (contents as Array<{ name: string; path: string; type: string; size?: number }>).map((f) => ({
+          name: f.name,
+          path: f.path,
+          type: f.type,
+          size: f.size,
+        }))
+      : [],
+  };
+}
 
 export function githubTools(): ToolsInput {
   const token = process.env.GITHUB_TOKEN ?? "";
   return {
     github_get_repo: createTool({
       id: "github_get_repo",
-      description: "Get a GitHub repository's metadata: description, language, stars, open issues, default branch.",
+      description: "Get a GitHub repository's metadata: description, language, stars, open issues, default branch, license.",
       inputSchema: z.object({ owner: z.string(), repo: z.string() }),
       execute: async ({ owner, repo }) => api(`${GITHUB_API}/repos/${owner}/${repo}`, token),
+    }),
+    github_list_files: createTool({
+      id: "github_list_files",
+      description: "List files and directories inside a GitHub repository path.",
+      inputSchema: z.object({ owner: z.string(), repo: z.string(), path: z.string().default(""), ref: z.string().optional() }),
+      execute: async ({ owner, repo, path, ref }) => {
+        const data = await api<Array<{ name: string; path: string; type: string; size?: number }>>(
+          `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodeURI(path)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`,
+          token,
+        );
+        return Array.isArray(data) ? data.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size })) : data;
+      },
     }),
     github_list_issues: createTool({
       id: "github_list_issues",
@@ -109,22 +436,22 @@ export function githubTools(): ToolsInput {
     }),
     github_read_file: createTool({
       id: "github_read_file",
-      description: "Read one file from a GitHub repository (base64-decoded).",
+      description: "Read one source file from a GitHub repository (base64-decoded).",
       inputSchema: z.object({ owner: z.string(), repo: z.string(), path: z.string(), ref: z.string().optional() }),
       execute: async ({ owner, repo, path, ref }) => {
-        const data = await api<{ content?: string; encoding?: string; size?: number }>(
+        const data = await api<{ content?: string; encoding?: string; size?: number; html_url?: string }>(
           `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodeURI(path)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`,
           token,
         );
         if (data.encoding === "base64" && data.content) {
-          return { path, size: data.size, content: Buffer.from(data.content, "base64").toString("utf8").slice(0, 20_000) };
+          return { path, size: data.size, url: data.html_url, content: Buffer.from(data.content, "base64").toString("utf8").slice(0, 20_000) };
         }
-        return { path, size: data.size, content: "(empty or too large)" };
+        return { path, size: data.size, content: "(empty, directory, or too large)" };
       },
     }),
     github_create_issue: createTool({
       id: "github_create_issue",
-      description: "Create a GitHub issue. This changes something outside this machine — it asks the person first.",
+      description: "Create a GitHub issue. External write — requires explicit human approval.",
       inputSchema: z.object({ owner: z.string(), repo: z.string(), title: z.string(), body: z.string().optional() }),
       execute: async ({ owner, repo, title, body }) =>
         api<{ number: number; html_url: string }>(`${GITHUB_API}/repos/${owner}/${repo}/issues`, token, {
@@ -151,7 +478,7 @@ async function notionApi<T>(path: string, token: string, init?: RequestInit): Pr
       Authorization: `Bearer ${token}`,
       "Notion-Version": NOTION_VERSION,
       "Content-Type": "application/json",
-      "User-Agent": "OpenCrewBot-2.0",
+      "User-Agent": "Nexora-OpenCrewBot/2.0",
       ...(init?.headers ?? {}),
     },
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -163,7 +490,6 @@ async function notionApi<T>(path: string, token: string, init?: RequestInit): Pr
   return (await res.json()) as T;
 }
 
-/** Flatten a Notion page's blocks into readable text. */
 function notionPageText(blocks: Array<{ type: string; [k: string]: unknown }>): string {
   const lines: string[] = [];
   for (const block of blocks) {
@@ -182,11 +508,14 @@ export function notionTools(): ToolsInput {
       description: "Search the connected Notion workspace for pages by title.",
       inputSchema: z.object({ query: z.string().min(1), limit: z.number().default(5) }),
       execute: async ({ query, limit }) => {
-        const data = await notionApi<{ results: Array<{ id: string; object: string; url?: string; properties?: Record<string, { title?: Array<{ plain_text?: string }>; Name?: Array<{ plain_text?: string }> }> }> }>(
-          "/search",
-          token,
-          { method: "POST", body: JSON.stringify({ query, page_size: limit }) },
-        );
+        const data = await notionApi<{
+          results: Array<{
+            id: string;
+            object: string;
+            url?: string;
+            properties?: Record<string, { title?: Array<{ plain_text?: string }>; Name?: Array<{ plain_text?: string }> }>;
+          }>;
+        }>("/search", token, { method: "POST", body: JSON.stringify({ query, page_size: limit }) });
         return data.results.map((r) => ({
           id: r.id,
           url: r.url,
@@ -204,9 +533,15 @@ export function notionTools(): ToolsInput {
       inputSchema: z.object({ page_id: z.string().min(1) }),
       execute: async ({ page_id }) => notionReadPage(page_id),
     }),
+    notion_append_block: createTool({
+      id: "notion_append_block",
+      description: "Append a paragraph text block to a Notion page. External write — requires explicit human approval.",
+      inputSchema: z.object({ page_id: z.string().min(1), text: z.string().min(1) }),
+      execute: async ({ page_id, text }) => notionAppendTextBlock(page_id, text),
+    }),
     notion_create_comment: createTool({
       id: "notion_create_comment",
-      description: "Comment on a Notion page. This changes something outside this machine — it asks the person first.",
+      description: "Comment on a Notion page. External write — requires explicit human approval.",
       inputSchema: z.object({ page_id: z.string(), text: z.string().min(1) }),
       execute: async ({ page_id, text }) => {
         const data = await notionApi<{ id: string }>("/comments", token, {
@@ -219,23 +554,21 @@ export function notionTools(): ToolsInput {
   };
 }
 
-// ── direct Notion demo path (gate + audit, used by /api/integrations) ───
-
 export interface NotionPageSnapshot {
   pageId: string;
   title: string;
   url?: string;
   blocks: number;
   text: string;
+  accessedAt: string;
 }
 
-/** Read a page (read-only: gate allows, audit records). */
 export async function notionReadPage(pageId: string): Promise<NotionPageSnapshot> {
   const token = notionToken();
-  const page = await notionApi<{ url?: string; properties?: Record<string, { title?: Array<{ plain_text?: string }>; Name?: Array<{ plain_text?: string }> }> }>(
-    `/pages/${pageId}`,
-    token,
-  );
+  const page = await notionApi<{
+    url?: string;
+    properties?: Record<string, { title?: Array<{ plain_text?: string }>; Name?: Array<{ plain_text?: string }> }>;
+  }>(`/pages/${pageId}`, token);
   const children = await notionApi<{ results: Array<{ type: string; [k: string]: unknown }> }>(`/blocks/${pageId}/children?page_size=100`, token);
   return {
     pageId,
@@ -247,15 +580,18 @@ export async function notionReadPage(pageId: string): Promise<NotionPageSnapshot
     url: page.url,
     blocks: children.results.length,
     text: notionPageText(children.results).slice(0, 4000),
+    accessedAt: new Date().toISOString(),
   };
 }
 
-/** Append one paragraph block (sensitive: callers must pass the gate first). */
+/** Append one paragraph block — callers MUST gate via executeAuthorized first. */
 export async function notionAppendTextBlock(pageId: string, text: string): Promise<{ blockId: string }> {
   const token = notionToken();
   const data = await notionApi<{ results?: Array<{ id: string }>; id?: string }>(`/blocks/${pageId}/children`, token, {
     method: "PATCH",
-    body: JSON.stringify({ children: [{ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: text.slice(0, 1900) } }] } }] }),
+    body: JSON.stringify({
+      children: [{ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: text.slice(0, 1900) } }] } }],
+    }),
   });
   return { blockId: data.results?.[0]?.id ?? data.id ?? "unknown" };
 }
@@ -267,7 +603,7 @@ export function slackTools(): ToolsInput {
   const call = async <T>(method: string, params: Record<string, unknown>): Promise<T> => {
     const res = await fetch(`${SLACK_API}/${method}`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8", "User-Agent": "OpenCrewBot-2.0" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8", "User-Agent": "Nexora-OpenCrewBot/2.0" },
       body: JSON.stringify(params),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -290,7 +626,7 @@ export function slackTools(): ToolsInput {
     }),
     slack_post_message: createTool({
       id: "slack_post_message",
-      description: "Post a message to a Slack channel. This changes something outside this machine — it asks the person first.",
+      description: "Post a message to a Slack channel. External write — requires explicit human approval.",
       inputSchema: z.object({ channel: z.string().describe("Channel id (C…) or name"), text: z.string().min(1) }),
       execute: async ({ channel, text }) => {
         let target = channel;
@@ -306,24 +642,22 @@ export function slackTools(): ToolsInput {
   };
 }
 
-// ── wiring into a bot's toolset (through the same gate as connectors) ───
-
 export function directToolsFor(connections: string[]): { tools: ToolsInput; capabilities: string[] } {
   const tools: ToolsInput = {};
   const capabilities: string[] = [];
   if (connections.includes("direct:github") && process.env.GITHUB_TOKEN) {
     Object.assign(tools, githubTools());
     capabilities.push(
-      "Use GitHub for real (github_* tools): read repos, files and issues; creating an issue asks the person first.",
+      "Use GitHub (github_* tools): inspect repos, list files, read source files and issues; creating an issue requires explicit human approval.",
     );
   }
   if (connections.includes("direct:notion") && process.env.NOTION_TOKEN) {
     Object.assign(tools, notionTools());
-    capabilities.push("Use Notion for real (notion_* tools): search and read pages; commenting asks the person first.");
+    capabilities.push("Use Notion (notion_* tools): search and read pages; appending blocks or commenting requires explicit human approval.");
   }
   if (connections.includes("direct:slack") && process.env.SLACK_BOT_TOKEN) {
     Object.assign(tools, slackTools());
-    capabilities.push("Use Slack for real (slack_* tools): list channels; posting asks the person first.");
+    capabilities.push("Use Slack (slack_* tools): list channels; posting messages requires explicit human approval.");
   }
   return { tools, capabilities };
 }

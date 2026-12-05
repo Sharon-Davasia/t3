@@ -1,5 +1,6 @@
-// The tools a bot gets, from its settings. Names are short snake_case words
-// because open models pick tools by name more reliably that way.
+// Built-in agent tools & category resolution (Modules F & G).
+// `toolCategory()` delegates directly to `classifyTool()` in permission-gate.ts
+// so Mastra's chat approval cards and the central server-side gate ALWAYS agree.
 import type { ToolsInput } from "@mastra/core/agent";
 import { createTool, createCodeMode } from "@mastra/core/tools";
 import type { ToolCategory } from "@mastra/core/agent-controller";
@@ -7,10 +8,11 @@ import { createTavilyCrawlTool, createTavilyExtractTool, createTavilySearchTool 
 import { QuickJsCodeModeTransport } from "@mastra/quickjs";
 import { z } from "zod";
 import type { Bot, Source } from "@/lib/shared/types";
-import { appendMemory, editMemory } from "./memory-files";
+import { appendMemory, editMemory, redactSecrets } from "./memory-files";
 import { publish } from "./bus";
 import { keys } from "./config";
 import { mcpServerNames } from "./connectors";
+import { classifyTool } from "./permission-gate";
 
 export const CODE_MODE_TOOL = "execute_typescript";
 
@@ -19,14 +21,15 @@ function memoryTools(botId: string): ToolsInput {
     memory_add: createTool({
       id: "memory_add",
       description:
-        "Save one durable fact to your MEMORY.md (a preference, a decision, something about the person or your ongoing work). One short line per call.",
+        "Save one durable fact to your MEMORY.md (a preference, a decision, something about the person or ongoing work). Secrets are automatically redacted.",
       inputSchema: z.object({
         note: z.string().min(1).describe("The fact, as one short sentence."),
-        section: z.string().optional().describe("Optional heading to file it under, e.g. 'About the person' or 'Projects'."),
+        section: z.string().optional().describe("Optional heading to file it under, e.g. 'Preferences' or 'Projects'."),
         why: z.string().optional().describe("Why this is worth remembering (one clause)."),
+        related: z.string().optional().describe("Optional related task/run/conversation ID for provenance."),
       }),
-      execute: async ({ note, section, why }) => {
-        appendMemory(botId, note, section, why);
+      execute: async ({ note, section, why, related }) => {
+        appendMemory(botId, note, section, why, related);
         publish({ type: "memory-changed", botId });
         return { saved: true };
       },
@@ -51,8 +54,8 @@ function webTools(): ToolsInput {
     web_fetch: createTool({
       id: "web_fetch",
       description:
-        "Fetch a web page over real HTTP and return its readable text. Use it to read any URL you want to cite — the text you get back is the real page content.",
-      inputSchema: z.object({ url: z.string().describe("The page URL to fetch.") }),
+        "Fetch a public http(s) web page over real HTTP (private/loopback URLs blocked) and return readable text, excerpt, HTTP status and access date.",
+      inputSchema: z.object({ url: z.string().describe("The public page URL to fetch.") }),
       execute: async ({ url }) => {
         const { fetchUrl } = await import("./web-fetch");
         return fetchUrl(url);
@@ -60,7 +63,6 @@ function webTools(): ToolsInput {
     }),
   };
   if (apiKey) {
-    // Premium search + page reading when a Tavily key is configured.
     return {
       ...tools,
       web_search: createTavilySearchTool({ apiKey }),
@@ -68,16 +70,13 @@ function webTools(): ToolsInput {
       crawl_site: createTavilyCrawlTool({ apiKey }),
     };
   }
-  // Keyless real search: DuckDuckGo first, Wikipedia API as the stable fallback.
   tools.web_search = createTool({
     id: "web_search",
     description:
-      "Search the public web for real (no API key needed): DuckDuckGo, falling back to Wikipedia's API. Returns titles, URLs and snippets. Follow up with web_fetch to read and cite a page.",
+      "Search the public web for real (no API key required): DuckDuckGo with Wikipedia API fallback. Returns titles, URLs, snippets, and access timestamps. Never fabricates results.",
     inputSchema: z.object({ query: z.string().min(1), maxResults: z.number().default(5) }),
     execute: async ({ query, maxResults }) => {
       const { keylessSearch } = await import("./web-fetch");
-      // Long task texts leak whole sentences into the query; search engines
-      // want keywords, so keep the first 8 words at most.
       const terms = query.trim().replace(/[""]/g, "").split(/\s+/).slice(0, 8).join(" ");
       return keylessSearch(terms, Math.min(maxResults ?? 5, 10));
     },
@@ -101,36 +100,29 @@ export function buildTools(bot: Bot): BotToolset {
   if (bot.tools.webSearch) {
     Object.assign(tools, webTools());
     if (keys.tavily()) {
-      capabilities.push("Search the web (web_search via Tavily), read pages (read_page), crawl sites (crawl_site) and fetch any URL's real text (web_fetch). Cite the URLs you used.");
+      capabilities.push(
+        "Search the public web (web_search via Tavily), extract pages (read_page), crawl sites (crawl_site) and fetch public URLs (web_fetch). Preserve URLs and access dates; mark unverified pricing as unknown.",
+      );
     } else {
-      capabilities.push("Search the web for real (web_search via DuckDuckGo, no key needed) and fetch any URL's real text with web_fetch. Cite the URLs you used.");
+      capabilities.push(
+        "Search the public web (web_search via DuckDuckGo/Wikipedia keyless fallback) and fetch public URLs with web_fetch. Preserve URLs and access dates; mark unavailable or unverified pricing honestly.",
+      );
     }
   }
   if (bot.tools.memory) {
     Object.assign(tools, memoryTools(bot.id));
   }
-  if (bot.tools.codeMode) {
-    // The program runs in a QuickJS (WebAssembly) isolate with no filesystem or
-    // network; its only reach is the tools passed here, bridged back to the host.
-    const reachable = { ...tools };
-    const codeMode = createCodeMode({ tools: reachable, timeout: 60_000 }, new QuickJsCodeModeTransport({ memoryLimitMb: 128 }));
-    tools[CODE_MODE_TOOL] = codeMode.tool;
-    instructions.push(codeMode.instructions);
-    capabilities.push(
-      `Run TypeScript with ${CODE_MODE_TOOL} when a question needs several tool calls, filtering, or exact arithmetic; call the other tools from inside it with Promise.all.`,
-    );
-  }
   if (bot.tools.dataAnalysis) {
     tools.analyze_data = createTool({
       id: "analyze_data",
       description:
-        "Compute real statistics over an uploaded CSV (data/uploads): sum/mean/min/max/count of a column, grouped by another column, and draw an SVG chart. Use this for numbers — never guess figures.",
+        "Deterministic CSV/TSV/XLSX analysis over data/uploads: row/column validation, missing values, aggregations, funnel conversion rates, segment comparisons, time-series deltas, Markdown/CSV tables and SVG charts. Always use this instead of mental arithmetic.",
       inputSchema: z.object({
-        file: z.string().describe("File name in data/uploads, e.g. sales.csv"),
+        file: z.string().describe("File name in data/uploads, e.g. meetuniversity-synthetic-funnel.csv"),
         metric: z.enum(["sum", "mean", "min", "max", "count"]).optional().default("sum"),
-        column: z.string().optional().describe("The numeric column to aggregate (default: first numeric column)."),
-        group_by: z.string().optional().describe("Column to group by, e.g. product or month."),
-        chart: z.enum(["bar", "line", "none"]).optional().describe("Chart type for the grouped result."),
+        column: z.string().optional().describe("Numeric column to aggregate (defaults to revenue or first numeric column)."),
+        group_by: z.string().optional().describe("Column to group by, e.g. product_line, lead_source, or period."),
+        chart: z.enum(["bar", "line", "funnel", "none"]).optional().describe("Chart type to generate as SVG."),
       }),
       execute: async ({ file, metric, column, group_by, chart }) => {
         const { analyzeFile } = await import("./analyze");
@@ -138,48 +130,36 @@ export function buildTools(bot: Bot): BotToolset {
       },
     });
     capabilities.push(
-      "analyse CSV files uploaded to data/uploads with analyze_data: exact sums/means/min/max, grouped tables, and an SVG chart link. Use it for any numeric question; show the numbers it returns.",
+      "Analyse uploaded CSV/TSV/XLSX files deterministically with analyze_data (exact aggregations, funnel conversion rates, bottlenecks, segments, time-series trends, and SVG charts). Never invent statistics.",
+    );
+  }
+  if (bot.tools.codeMode) {
+    const reachable = { ...tools };
+    const codeMode = createCodeMode({ tools: reachable, timeout: 60_000 }, new QuickJsCodeModeTransport({ memoryLimitMb: 128 }));
+    tools[CODE_MODE_TOOL] = codeMode.tool;
+    instructions.push(codeMode.instructions);
+    capabilities.push(
+      `Run isolated TypeScript inside QuickJS WASM with ${CODE_MODE_TOOL} for deterministic arithmetic, financial modelling, or parallel read-only tool calls (no direct host filesystem/network).`,
     );
   }
   if (bot.tools.browser && keys.browserbase()) {
     capabilities.push(
-      "Drive a real cloud browser with the browser_* tools for pages that need clicks, forms or JavaScript. Start with browser_goto, then browser_snapshot to get element refs. The person can watch you live. Prefer read_page for plain reading; it's faster.",
+      "Drive a cloud browser with browser_* tools for JavaScript-heavy pages. Interactive actions require human approval unless Full Access is granted.",
     );
   } else if (bot.tools.browser) {
-    capabilities.push("The browser is switched on for you, but no Browserbase key is set yet, so browsing will fail. Say so if asked.");
+    capabilities.push("Browser tool is toggled on, but BROWSERBASE_API_KEY is not configured yet.");
   }
   return { tools, instructions, capabilities };
 }
 
-/** Which approval policy a tool falls under. Read and memory tools never ask;
- * acting in the browser does, unless the bot has Full access. */
-/** MCP tool names that only look things up. A heuristic over the tool's own name:
- * anything that doesn't read clearly as a lookup asks first. */
-const READ_ONLY_VERB = /^(get|list|search|read|fetch|find|view|show|describe|lookup|query)(_|$)/;
-
+/** Single-source-of-truth category mapping backed by `classifyTool()` in permission-gate.ts. */
 export function toolCategory(toolName: string): ToolCategory | null {
-  // analyze_data only reads uploads and writes inside data/charts — no
-  // external side effects, so it flows like a read.
-  if (["web_search", "web_fetch", "read_page", "crawl_site", "ask_user", CODE_MODE_TOOL, "analyze_data"].includes(toolName)) return "read";
-  // Direct integrations (GitHub, Notion, Slack): lookups flow, writes ask.
-  if (/^(github|notion|slack)_/.test(toolName)) {
-    return /^(github_get_repo|github_list_issues|github_read_file|notion_search|notion_read_page|slack_list_channels)$/.test(toolName)
-      ? "read"
-      : "execute";
-  }
-  // Composio: looking up actions is free; running them ("multi execute", the remote workbench) asks.
-  if (toolName.startsWith("COMPOSIO_")) {
-    return /SEARCH_TOOLS|GET_TOOL_SCHEMAS|MANAGE_CONNECTIONS/.test(toolName) ? "read" : "mcp";
-  }
-  if (toolName.startsWith("mcp_")) {
-    const action = toolName.split("_").slice(2).join("_");
-    return READ_ONLY_VERB.test(action) ? "read" : "mcp";
-  }
   if (toolName.startsWith("memory_")) return "edit";
-  if (toolName.startsWith("browser_")) {
-    return /snapshot|screenshot|scroll|wait|tabs|close|get_|read|extract|console/.test(toolName) ? "read" : "execute";
-  }
-  return "other";
+  const meta = classifyTool(toolName);
+  if (meta.requiredPermission === "none") return "read";
+  if (toolName.startsWith("mcp_") || toolName.startsWith("COMPOSIO_")) return "mcp";
+  // Code execution, direct integration writes, browser mutations, denied & unknown tools -> execute (asks / enforced by gate).
+  return "execute";
 }
 
 // ── how tool calls look in chat ─────────────────────────────────────────
@@ -192,7 +172,6 @@ function host(url: unknown): string {
   }
 }
 
-/** "SLACK_SEND_MESSAGE" → "Slack: send message" */
 function composioAction(slug: string): string {
   const [app, ...rest] = String(slug).toLowerCase().split("_");
   return `${app.charAt(0).toUpperCase()}${app.slice(1)}: ${rest.join(" ")}`;
@@ -218,18 +197,22 @@ export function toolLabel(name: string, args: unknown): { label: string; detail?
   switch (name) {
     case "web_search":
       return { label: "Searched the web", detail: String(a.query ?? "") };
+    case "web_fetch":
+      return { label: "Fetched page", detail: host(a.url) };
     case "read_page": {
       const urls = Array.isArray(a.urls) ? a.urls : [a.urls ?? a.url];
       return { label: "Read", detail: urls.map(host).join(", ") };
     }
     case "crawl_site":
       return { label: "Crawled", detail: host(a.url) };
+    case "analyze_data":
+      return { label: "Analysed dataset", detail: String(a.file ?? "") };
     case "memory_add":
-      return { label: "Saved to memory", detail: String(a.note ?? "") };
+      return { label: "Saved to memory", detail: redactSecrets(String(a.note ?? "")).slice(0, 120) };
     case "memory_edit":
       return { label: "Updated memory" };
     case CODE_MODE_TOOL:
-      return { label: "Ran code" };
+      return { label: "Ran isolated code" };
     case "ask_user":
       return { label: "Asked you" };
     default:
@@ -242,23 +225,34 @@ export function toolLabel(name: string, args: unknown): { label: string; detail?
 }
 
 export function toolSources(result: unknown): Source[] | undefined {
-  const r = result as { results?: Array<{ title?: string; url?: string }> } | null;
-  if (!r || !Array.isArray(r.results)) return undefined;
-  const sources = r.results
-    .filter((x) => typeof x?.url === "string")
-    .map((x) => ({ title: x.title || host(x.url), url: x.url as string }));
-  return sources.length ? sources.slice(0, 8) : undefined;
+  const r = result as { results?: Array<{ title?: string; url?: string; accessedAt?: string; snippet?: string }>; finalUrl?: string; title?: string; accessedAt?: string; excerpt?: string } | null;
+  if (!r || typeof r !== "object") return undefined;
+  if (Array.isArray(r.results)) {
+    const sources = r.results
+      .filter((x) => typeof x?.url === "string")
+      .map((x) => ({
+        title: x.title || host(x.url),
+        url: x.url as string,
+        ...(x.accessedAt ? { accessedAt: x.accessedAt } : {}),
+        ...(x.snippet ? { excerpt: x.snippet.slice(0, 180) } : {}),
+      }));
+    return sources.length ? sources.slice(0, 8) : undefined;
+  }
+  if (typeof r.finalUrl === "string" && r.finalUrl.startsWith("http")) {
+    return [{ title: r.title || host(r.finalUrl), url: r.finalUrl, accessedAt: r.accessedAt, excerpt: r.excerpt?.slice(0, 180) }];
+  }
+  return undefined;
 }
 
 export function toolPreview(result: unknown): string | undefined {
   if (result === undefined || result === null) return undefined;
-  if (typeof result === "string") return result.slice(0, 400);
+  if (typeof result === "string") return redactSecrets(result).slice(0, 400);
   const r = result as Record<string, unknown>;
-  if (typeof r.answer === "string" && r.answer) return r.answer.slice(0, 400);
-  if (typeof r.error === "string") return r.error.slice(0, 400);
-  if (typeof r.reason === "string") return r.reason.slice(0, 400);
+  if (typeof r.answer === "string" && r.answer) return redactSecrets(r.answer).slice(0, 400);
+  if (typeof r.error === "string") return redactSecrets(r.error).slice(0, 400);
+  if (typeof r.reason === "string") return redactSecrets(r.reason).slice(0, 400);
   try {
-    return JSON.stringify(result).slice(0, 400);
+    return redactSecrets(JSON.stringify(result)).slice(0, 400);
   } catch {
     return undefined;
   }

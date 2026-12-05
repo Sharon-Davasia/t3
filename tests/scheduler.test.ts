@@ -65,7 +65,8 @@ describe("scheduler (module I)", () => {
 
     const after = (await listSchedules()).find((s) => s.id === schedule.id);
     expect(after?.lastRunAt).toBeTruthy();
-    expect(after?.lastStatus).toBe("ok");
+    expect(after?.lastStatus).toBe("completed");
+    expect(after?.lastCompletedAt).toBeTruthy();
     expect(after ? after.nextRunAt > new Date().toISOString() : false).toBe(true); // rescheduled forward
 
     // History: the run is linked to the schedule.

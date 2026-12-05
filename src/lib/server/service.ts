@@ -1,4 +1,5 @@
-// What the API routes call. Keeps validation and side effects in one place.
+// Application service layer called by API routes. Centralizes boot recovery,
+// preset seeding, validation, and side effects.
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -7,15 +8,14 @@ import { DATA_DIR } from "./config";
 import { InputError } from "./errors";
 import * as store from "./db";
 import { publish } from "./bus";
-import { DEFAULT_MODEL } from "./models";
 import { deleteWorkspace, writeMemory } from "./memory-files";
 import { forgetConversation, resetBot, runTurn, runningBots, stopConversation } from "./runtime";
 import { messagePreview } from "@/lib/shared/preview";
-import { roomConversationId, runRoom } from "./rooms";
+import { recoverRoomQueues, roomConversationId, runRoom } from "./rooms";
 
 export { InputError };
 
-// ── seeding and restart cleanup (once per process) ──────────────────────
+// ── seeding and restart recovery (once per process) ─────────────────────
 
 const g = globalThis as unknown as { __opencrewbotBoot?: Promise<void> };
 
@@ -23,7 +23,7 @@ export function boot(): Promise<void> {
   g.__opencrewbotBoot ??= (async () => {
     await sweepInterrupted();
     await seed();
-    // Idempotent rooms: collapse same-name duplicates, keep the oldest.
+    // Collapse same-name duplicate rooms, keeping the oldest.
     const allRooms = await store.listRooms();
     const seen = new Set<string>();
     for (const room of allRooms) {
@@ -31,13 +31,15 @@ export function boot(): Promise<void> {
       if (seen.has(key)) await deleteRoom(room.id);
       else seen.add(key);
     }
-    // Hot-load agent spec files (module B) — file edits apply on restart.
+    // Hot-load YAML agent specs (Module B).
     const { syncAgentFiles } = await import("./agent-factory");
     await syncAgentFiles();
-    // Execution engine recovery + orchestrator executor registration (modules A/D).
+    // Execution engine recovery + orchestrator executor wiring (Modules A/D).
     const { bootOrchestrator } = await import("./orchestrator");
     await bootOrchestrator();
-    // Scheduled workflows (module I): timer + catch-up of missed runs.
+    // Resume any interrupted durable room collaboration queues (Module C).
+    void recoverRoomQueues().catch((error) => console.error("[rooms] recovery:", error));
+    // Scheduled workflows (Module I): timer + missed-run policy + terminal status reconciliation.
     const { seedTemplates, startScheduler } = await import("./scheduler");
     await seedTemplates();
     startScheduler();
@@ -45,7 +47,7 @@ export function boot(): Promise<void> {
   return g.__opencrewbotBoot;
 }
 
-/** A turn that was streaming when the server stopped can't resume. Say so. */
+/** A turn that was mid-stream when the server stopped cannot resume its HTTP stream. */
 async function sweepInterrupted() {
   const client = await store.db();
   const rows = await client.execute(`SELECT data FROM messages WHERE data LIKE '%"status":"streaming"%'`);
@@ -54,14 +56,16 @@ async function sweepInterrupted() {
     if (m.status !== "streaming") continue;
     m.status = "stopped";
     m.error = "Interrupted by a server restart.";
-    for (const p of m.parts) if (p.kind === "tool" && (p.status === "running" || p.status === "awaiting-approval")) p.status = "denied";
+    for (const p of m.parts) {
+      if (p.kind === "tool" && p.status === "running") p.status = "error";
+      // Note: awaiting-approval cards stay reflected in the persisted Approval Centre queue.
+    }
     await store.saveMessage(m);
   }
 }
 
 const SEED_MARKER = join(DATA_DIR, ".seeded");
-/** Bumped when the preset roster changes: existing installs get the new seeds too. */
-const SEED_VERSION = "2";
+const SEED_VERSION = "3";
 const SEED_VERSION_KEY = "seed.version";
 
 async function seed() {
@@ -73,50 +77,67 @@ async function seed() {
   await seedPresetRooms();
 
   if (!existsSync(SEED_MARKER)) {
-    await seedClassicCrew();
     writeFileSync(SEED_MARKER, new Date().toISOString());
   }
   await store.setSetting(SEED_VERSION_KEY, SEED_VERSION);
 }
 
-/** The four preset rooms from AGENTS.md part C, plus the original Studio. */
+/** Four core functional collaboration rooms aligned with Nexora's specialist roster. */
 async function seedPresetRooms() {
   const bots = await store.listBots();
   const byHandle = (handle: string) => bots.find((b) => b.handle === handle);
   const chief = byHandle("chief-of-staff");
   const researcher = byHandle("market-researcher");
+  const compIntel = byHandle("competitive-intelligence");
   const analyst = byHandle("data-analyst");
   const strategist = byHandle("marketing-strategist");
   const writer = byHandle("content-writer");
   const developer = byHandle("developer");
   const verifier = byHandle("verifier");
   const operations = byHandle("operations");
-  const presets: Array<{ name: string; topic: string; emoji: string; members: (Bot | undefined)[]; lead?: Bot | undefined }> = [
+
+  const presets: Array<{
+    name: string;
+    topic: string;
+    emoji: string;
+    pinned: boolean;
+    mode: "sequential" | "parallel";
+    members: (Bot | undefined)[];
+    lead?: Bot;
+  }> = [
     {
-      name: "Market Intelligence Room",
-      topic: "Competitors, pricing and market moves",
-      emoji: "🔎",
-      members: [chief, researcher, verifier, strategist],
-      lead: chief,
-    },
-    {
-      name: "Campaign Studio",
-      topic: "Campaigns, content and calendars",
-      emoji: "🎬",
-      members: [chief, strategist, writer, verifier],
-      lead: chief,
-    },
-    {
-      name: "Business Analysis Room",
-      topic: "Numbers, KPIs and forecasts",
-      emoji: "📊",
+      name: "Executive Strategy",
+      topic: "Cross-functional planning, business analysis, financial feasibility & executive deliverables",
+      emoji: "🧭",
+      pinned: true,
+      mode: "sequential",
       members: [chief, analyst, strategist, verifier],
       lead: chief,
     },
     {
-      name: "Dev Team Room",
-      topic: "Repositories, code review and operations",
+      name: "Market Intelligence",
+      topic: "Competitors, publicly available pricing, market positioning & opportunity mapping",
+      emoji: "🔎",
+      pinned: true,
+      mode: "parallel",
+      members: [chief, researcher, compIntel, verifier],
+      lead: chief,
+    },
+    {
+      name: "Growth and Marketing",
+      topic: "Audience insights, campaign concepts, 30-day content calendars & copy drafts",
+      emoji: "🎯",
+      pinned: false,
+      mode: "sequential",
+      members: [chief, strategist, writer, verifier],
+      lead: chief,
+    },
+    {
+      name: "Engineering and Operations",
+      topic: "GitHub repository audits, technical issues, prioritized dev plans & scheduled routines",
       emoji: "💻",
+      pinned: false,
+      mode: "sequential",
       members: [chief, developer, verifier, operations],
       lead: chief,
     },
@@ -124,8 +145,8 @@ async function seedPresetRooms() {
   const existing = await store.listRooms();
   for (const preset of presets) {
     const memberIds = preset.members.map((b) => b?.id).filter((id): id is string => Boolean(id));
-    if (memberIds.length < 2) continue; // agents missing (fresh dir?) — skip until seeded
-    if (existing.some((r) => r.name === preset.name)) continue;
+    if (memberIds.length < 2) continue;
+    if (existing.some((r) => r.name.toLowerCase() === preset.name.toLowerCase())) continue;
     await createRoom({
       name: preset.name,
       topic: preset.topic,
@@ -133,85 +154,31 @@ async function seedPresetRooms() {
       memberIds,
       leadId: preset.lead?.id ?? memberIds[0],
       responder: "auto",
-      mode: "sequential",
-      limits: { maxDepth: 3, maxTurns: 30, budgetUsd: 0 },
-      pinned: false,
+      mode: preset.mode,
+      limits: { maxDepth: 3, maxTurns: 24, budgetUsd: 0, maxDurationMs: 180_000, maxTokens: 0 },
+      pinned: preset.pinned,
     });
   }
   publish({ type: "rooms-changed" });
 }
 
-/** The original Scout/Quill/Atlas crew, kept for existing installs and demos. */
-async function seedClassicCrew() {
-  const tools = { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true };
-  const scout = await createBot({
-    name: "Scout",
-    title: "Research",
-    description: "Finds things out on the web and comes back with sourced answers.",
-    instructions:
-      "Research before answering anything time-sensitive. Search, read the best two or three sources, then answer with the URLs you used. Say plainly when sources disagree or you couldn't verify something.",
-    emoji: "🔭",
-    color: "#2f7df6",
-    model: DEFAULT_MODEL,
-    tools: { ...tools, codeMode: true },
-    approval: "ask_first",
-    pinned: true,
-  });
-  const quill = await createBot({
-    name: "Quill",
-    title: "Writing",
-    description: "Turns notes and research into clear posts, docs and emails.",
-    instructions:
-      "Write in plain, specific language. Match the person's voice once you know it, and keep their style preferences in memory. Offer one tight draft, not three options.",
-    emoji: "✒️",
-    color: "#e0663d",
-    model: DEFAULT_MODEL,
-    tools: { ...tools, webSearch: false },
-    approval: "ask_first",
-    pinned: false,
-  });
-  const atlas = await createBot({
-    name: "Atlas",
-    title: "Planning",
-    description: "Breaks goals into steps, keeps track of decisions, and pulls in teammates.",
-    instructions:
-      "Turn vague goals into a short, ordered plan with owners. Keep decisions and open questions in memory. In rooms, hand research to @scout and drafting to @quill.",
-    emoji: "🧭",
-    color: "#1f9d6b",
-    model: DEFAULT_MODEL,
-    tools,
-    approval: "ask_first",
-    pinned: false,
-  });
-  await createRoom({
-    name: "Studio",
-    topic: "Content and launches",
-    emoji: "🎬",
-    memberIds: [atlas.id, scout.id, quill.id],
-    leadId: atlas.id,
-    responder: "auto",
-    pinned: true,
-  });
-  writeFileSync(SEED_MARKER, new Date().toISOString());
-}
-
 // ── bots ────────────────────────────────────────────────────────────────
 
 function slug(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "bot";
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28) || "agent";
 }
 
 async function uniqueHandle(wanted: string, exceptId?: string): Promise<string> {
   const taken = new Set((await store.listBots()).filter((b) => b.id !== exceptId).map((b) => b.handle));
   const base = slug(wanted);
   let handle = base;
-  for (let n = 2; taken.has(handle) || ["everyone", "all"].includes(handle); n++) handle = `${base}${n}`;
+  for (let n = 2; taken.has(handle) || ["everyone", "all", "system"].includes(handle); n++) handle = `${base}-${n}`;
   return handle;
 }
 
 function validateBot(input: Partial<BotInput>) {
-  if (input.name !== undefined && !input.name.trim()) throw new InputError("A bot needs a name.");
-  if (input.name && input.name.length > 40) throw new InputError("Keep the name under 40 characters.");
+  if (input.name !== undefined && !input.name.trim()) throw new InputError("An agent needs a name.");
+  if (input.name && input.name.length > 50) throw new InputError("Keep the name under 50 characters.");
   if (input.instructions && input.instructions.length > 8000) throw new InputError("Instructions are limited to 8,000 characters.");
 }
 
@@ -222,6 +189,7 @@ export async function createBot(input: BotInput): Promise<Bot> {
     id: randomUUID().slice(0, 8),
     name: input.name.trim(),
     connections: input.connections ?? [],
+    capabilities: input.capabilities ?? [],
     handle: await uniqueHandle(input.handle || input.name),
     createdAt: new Date().toISOString(),
   };
@@ -233,7 +201,7 @@ export async function createBot(input: BotInput): Promise<Bot> {
 
 export async function updateBot(id: string, patch: Partial<BotInput>): Promise<Bot> {
   const bot = await store.getBot(id);
-  if (!bot) throw new InputError("That bot doesn't exist.");
+  if (!bot) throw new InputError("That agent doesn't exist.");
   validateBot(patch);
   const next: Bot = {
     ...bot,
@@ -241,7 +209,10 @@ export async function updateBot(id: string, patch: Partial<BotInput>): Promise<B
     id: bot.id,
     createdAt: bot.createdAt,
     tools: { ...bot.tools, ...(patch.tools ?? {}) },
-    handle: patch.handle !== undefined || patch.name !== undefined ? await uniqueHandle(patch.handle || patch.name || bot.handle, id) : bot.handle,
+    handle:
+      patch.handle !== undefined || patch.name !== undefined
+        ? await uniqueHandle(patch.handle || patch.name || bot.handle, id)
+        : bot.handle,
   };
   await store.saveBot(next);
   await resetBot(id);
@@ -324,9 +295,9 @@ export async function sendMessage(conversationId: ConversationId, text: string):
 
   const bot = kind === "dm" ? await store.getBot(id) : null;
   const room = kind === "room" ? await store.getRoom(id) : null;
-  if (kind === "dm" && !bot) throw new InputError("That bot doesn't exist.");
+  if (kind === "dm" && !bot) throw new InputError("That agent doesn't exist.");
   if (kind === "room" && !room) throw new InputError("That room doesn't exist.");
-  if (room && room.memberIds.length === 0) throw new InputError("Add at least one bot to this room first.");
+  if (room && room.memberIds.length === 0) throw new InputError("Add at least one agent to this room first.");
 
   const message: ChatMessage = {
     id: randomUUID(),
@@ -340,11 +311,9 @@ export async function sendMessage(conversationId: ConversationId, text: string):
   await store.markRead(conversationId);
   publish({ type: "message", message });
 
-  // "remember that …" in a message lands in shared user-preference memory too.
   const { captureMemoryFromMessage } = await import("./memory");
   await captureMemoryFromMessage(message);
 
-  // The reply streams over SSE; the request returns as soon as it's queued.
   if (bot) void runTurn({ bot, conversationId, content }).catch(() => {});
   if (room) void runRoom(room, message).catch(() => {});
   return message;
@@ -372,7 +341,7 @@ export async function summaries(): Promise<ConversationSummary[]> {
         ? {
             text: messagePreview(m),
             createdAt: m.createdAt,
-            author: m.role === "user" ? "You" : (names.get(m.botId ?? "") ?? "Bot"),
+            author: m.role === "user" ? "You" : (names.get(m.botId ?? "") ?? "Agent"),
           }
         : undefined,
     };
